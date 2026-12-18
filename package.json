@@ -12,7 +12,8 @@
     "sync:shared": "node scripts/sync-shared.mjs",
     "test:db": "bash scripts/test-db.sh",
     "check:functions": "cd supabase/functions && deno check */index.ts",
-    "test:e2e": "bash scripts/e2e.sh"
+    "test:e2e": "bash scripts/e2e.sh",
+    "bundle:functions": "bash scripts/bundle-functions.sh"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",

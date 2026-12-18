@@ -4,7 +4,7 @@ Application web (PWA, mobile-first) qui aide les femmes de 40 à 60 ans en péri
 
 Stack : React + Vite + TypeScript + Tailwind CSS v4 · Supabase (région UE : base, auth, Edge Functions) · Stripe (abonnement).
 
-**Mise en ligne du paiement : voir [docs/MISE-EN-LIGNE.md](docs/MISE-EN-LIGNE.md).** Sans configuration, le site tourne en mode aperçu (paiement simulé).
+**Mise en ligne (Vercel, Supabase, Stripe), sans ligne de commande : voir [docs/MISE-EN-LIGNE.md](docs/MISE-EN-LIGNE.md).** Sans configuration, le site tourne en mode aperçu (paiement simulé).
 
 ## Démarrer
 
@@ -50,6 +50,7 @@ Le tunnel est pensé pour convertir : **le verdict et le plan se débloquent au 
 
 - **Tables et règles d'accès (RLS)** : `supabase/migrations/`.
 - **Fonctions serveur** : `supabase/functions/` (`save-plan`, `create-checkout-session`, `claim-checkout`, `create-portal-session`, `stripe-webhook`).
+  Versions « un fichier » à coller dans le tableau de bord Supabase : `deploy/supabase-functions/` (régénérer avec `npm run bundle:functions`).
 - **Écran de paiement** : `src/pages/Paywall.tsx`.
 - **Calculs du plan** : `src/lib/plan.ts` (code pur, testé dans `plan.test.ts`, prévu pour être exécuté dans une Edge Function à l'étape 2).
 - **Questions de l'onboarding** : `src/onboarding/steps.ts`.
