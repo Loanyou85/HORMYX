@@ -63,10 +63,49 @@ do $$ begin
 end $$;
 reset role;
 
+-- Étape 3 : séances, check-ins, repas
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.workouts (done_on, type, niveau, duree_min) values ('2027-01-04', 'bas', 1, 15);
+insert into public.checkins (day, energie, sommeil, bouffees, humeur, fringales, declencheurs)
+  values ('2027-01-04', 3, 2, 4, 3, 2, array['cafe_apres_14h', 'stress']);
+update public.checkins set energie = 4 where day = '2027-01-04';
+insert into public.meals (eaten_on, label, proteines_g, legumes) values ('2027-01-04', 'Omelette', 18, 'peu');
+do $$ begin
+  assert (select count(*) from public.workouts) = 1, 'séance non enregistrée';
+  assert (select energie from public.checkins) = 4, 'check-in non modifié';
+  assert (select user_id from public.meals) = '11111111-1111-1111-1111-111111111111', 'user_id par défaut absent';
+end $$;
+-- Déclencheur inconnu refusé
+do $$ begin
+  begin
+    insert into public.checkins (day, energie, sommeil, bouffees, humeur, fringales, declencheurs)
+    values ('2027-01-05', 3, 3, 3, 3, 3, array['inconnu']);
+    raise exception 'déclencheur inconnu accepté';
+  exception when check_violation then null;
+  end;
+end $$;
+
+-- B (abonnement résilié) ne peut pas écrire, ni lire les données de A
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  assert (select count(*) from public.workouts) = 0, 'B voit les séances de A';
+  assert (select count(*) from public.checkins) = 0, 'B voit les check-ins de A';
+  begin
+    insert into public.workouts (done_on, type, niveau, duree_min) values ('2027-01-04', 'bas', 1, 15);
+    raise exception 'écriture sans abonnement autorisée';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+
 -- Suppression du compte : tout part en cascade
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 do $$ begin
   assert (select count(*) from public.onboarding_answers where user_id = '11111111-1111-1111-1111-111111111111') = 0;
   assert (select count(*) from public.subscriptions where user_id = '11111111-1111-1111-1111-111111111111') = 0;
+  assert (select count(*) from public.workouts) = 0;
+  assert (select count(*) from public.checkins) = 0;
+  assert (select count(*) from public.meals) = 0;
 end $$;
 select 'RLS OK' as resultat;

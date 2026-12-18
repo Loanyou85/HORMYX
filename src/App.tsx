@@ -10,6 +10,7 @@ const Merci = lazy(() => import("./pages/Merci"));
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const AppHome = lazy(() => import("./pages/AppHome"));
+const ExerciseSheet = import.meta.env.DEV ? lazy(() => import("./app/dev/ExerciseSheet")) : null;
 const RequireSubscriber = lazy(() => import("./components/RequireSubscriber").then((m) => ({ default: m.RequireSubscriber })));
 const Legal = lazy(() => import("./pages/Legal"));
 
@@ -45,6 +46,7 @@ export default function App() {
             }
           />
           <Route path="/legal/:page" element={<Legal />} />
+          {ExerciseSheet && <Route path="/dev/exercices" element={<ExerciseSheet />} />}
           <Route path="/cookies" element={<Navigate to="/legal/cookies" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
