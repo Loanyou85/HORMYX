@@ -1,0 +1,99 @@
+import { Link, useParams } from "react-router-dom";
+import { Logo } from "../components/Logo";
+import { Footer } from "../components/Footer";
+import { DISCLAIMER } from "../config";
+
+/**
+ * Squelettes des pages légales. Les passages entre crochets sont À COMPLÉTER
+ * (et à faire relire par un juriste) avant la mise en ligne.
+ */
+const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
+  "mentions-legales": {
+    title: "Mentions légales",
+    sections: [
+      ["Éditeur", "[Raison sociale, forme juridique, capital, adresse du siège, RCS, numéro de TVA, directeur de la publication.]"],
+      ["Hébergement", "[Hébergeur du site et de la base de données (Supabase, région UE) : nom, adresse.]"],
+      ["Contact", "[Adresse email de contact.]"],
+    ],
+  },
+  cgv: {
+    title: "Conditions générales de vente",
+    sections: [
+      ["Objet", "HORMYX est un programme de bien-être numérique accessible par abonnement mensuel. Il ne constitue pas un avis médical."],
+      ["Prix et paiement", "L'abonnement coûte 12,99 € TTC par mois, prélevé à la souscription puis chaque mois à la même date, par Stripe."],
+      ["Durée et résiliation", "L'abonnement est sans engagement. Il peut être résilié à tout moment depuis le profil, en un clic ; l'accès reste ouvert jusqu'à la fin de la période payée."],
+      ["Droit de rétractation", "Le contenu numérique étant fourni immédiatement, l'abonnée qui demande l'accès immédiat et reconnaît perdre son droit de rétractation (art. L221-28 du Code de la consommation) ne peut plus l'exercer une fois l'accès commencé."],
+      ["Médiation", "[Coordonnées du médiateur de la consommation.]"],
+    ],
+  },
+  confidentialite: {
+    title: "Politique de confidentialité",
+    sections: [
+      ["Responsable du traitement", "[Raison sociale, adresse, contact DPO.]"],
+      ["Données collectées", "Prénom, email, réponses au bilan, données d'utilisation de l'app, données de paiement (traitées par Stripe, jamais stockées par HORMYX)."],
+      ["Hébergement", "Les données sont hébergées dans l'Union européenne et chiffrées."],
+      ["Vos droits", "Accès, rectification, effacement, portabilité, opposition. Export et suppression du compte disponibles depuis le profil. Réclamation possible auprès de la CNIL."],
+    ],
+  },
+  "donnees-de-sante": {
+    title: "Politique données de santé",
+    sections: [
+      ["Quelles données ?", "Situation du cycle, symptômes (bouffées de chaleur, sommeil, énergie, humeur), taille, poids, tour de taille."],
+      ["Pourquoi ?", "Uniquement pour personnaliser votre programme (objectif protéines, niveau de séance, priorités) et vous montrer votre évolution."],
+      ["Base légale", "Votre consentement explicite (article 9.2.a du RGPD), recueilli par une case dédiée lors du bilan. Vous pouvez le retirer à tout moment."],
+      ["Ce que nous ne faisons jamais", "Vendre vos données, les transmettre aux régies publicitaires (Meta, TikTok), les utiliser pour un diagnostic."],
+      ["Hébergement et sécurité", "Hébergement dans l'Union européenne, chiffrement en transit et au repos. [Préciser si l'hébergeur est certifié HDS si requis.]"],
+      ["Conservation", "[Durée de conservation après résiliation.] Suppression immédiate et définitive à la suppression du compte."],
+    ],
+  },
+  cookies: {
+    title: "Cookies",
+    sections: [
+      ["Mesure d'audience", "PostHog (hébergé en UE), déposé uniquement avec votre accord."],
+      ["Publicité", "Meta Pixel et TikTok Pixel, déposés uniquement avec votre accord. Ils ne reçoivent jamais vos réponses au bilan."],
+      ["Votre choix", "Vous pouvez modifier votre choix à tout moment via le lien « Cookies » en bas de page. Il est conservé 6 mois."],
+    ],
+  },
+  contact: {
+    title: "Contact",
+    sections: [["Nous écrire", "[Adresse email de contact.] Nous répondons sous 48 h ouvrées."]],
+  },
+};
+
+export default function Legal() {
+  const { page = "" } = useParams();
+  const content = PAGES[page];
+  return (
+    <>
+      <header className="border-b border-line">
+        <div className="mx-auto flex h-16 max-w-3xl items-center px-5">
+          <Logo />
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-5 py-12">
+        {content ? (
+          <>
+            <h1 className="text-[34px] font-extrabold">{content.title}</h1>
+            <div className="mt-8 space-y-7">
+              {content.sections.map(([h, t]) => (
+                <section key={h}>
+                  <h2 className="text-[20px] font-bold">{h}</h2>
+                  <p className="mt-2 text-[17px] leading-relaxed text-muted">{t}</p>
+                </section>
+              ))}
+            </div>
+            <p className="mt-10 rounded-2xl bg-peach px-4 py-3 text-[15px] font-medium">{DISCLAIMER}</p>
+          </>
+        ) : (
+          <>
+            <h1 className="text-[30px] font-extrabold">Page introuvable</h1>
+            <Link to="/" className="mt-4 inline-block font-semibold text-cta underline">
+              Retour à l'accueil
+            </Link>
+          </>
+        )}
+      </main>
+      <Footer />
+    </>
+  );
+}

@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette HORMYX, tirée du logo */
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Unbounded", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-orange: #ff8c2e;
+  --color-coral: #ff5a5a;
+  --color-magenta: #ee0f8c;
+  --color-cta: #d81b7f;
+  --color-cta-hover: #b8146b;
+  --color-success: #3fa67c;
+  --color-muted: #7d6e7b;
+}
+
+/* Couleurs de surface, inversées en mode sombre */
+@theme inline {
+  --color-bg: var(--hx-bg);
+  --color-cream: var(--hx-cream);
+  --color-surface: var(--hx-surface);
+  --color-ink: var(--hx-ink);
+  --color-blush: var(--hx-blush);
+  --color-peach: var(--hx-peach);
+  --color-line: var(--hx-line);
+}
+
+:root {
+  --hx-bg: #ffffff;
+  --hx-cream: #fff8f5;
+  --hx-surface: #ffffff;
+  --hx-ink: #2b1a2e;
+  --hx-blush: #fdeaf3;
+  --hx-peach: #fff0e3;
+  --hx-line: #f1e4ea;
+  --hx-gradient: linear-gradient(135deg, #ff8c2e 0%, #ff5a5a 50%, #ee0f8c 100%);
+  color-scheme: light;
+}
+
+.dark {
+  --hx-bg: #150f16;
+  --hx-cream: #1b141c;
+  --hx-surface: #211822;
+  --hx-ink: #f6eef4;
+  --hx-blush: #3a1f33;
+  --hx-peach: #2b1f20;
+  --hx-line: #33263a;
+  color-scheme: dark;
+}
+
+@utility bg-brand {
+  background-image: var(--hx-gradient);
+}
+
+@utility text-brand {
+  background-image: var(--hx-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+}
+
+@utility shadow-soft {
+  box-shadow: 0 1px 2px rgb(43 26 46 / 0.04), 0 8px 24px -8px rgb(43 26 46 / 0.1);
+}
+
+@utility wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cta);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@keyframes hx-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-fade-up {
+  animation: hx-fade-up 0.45s ease-out both;
+}
+
+/* Boutons d'action : pilule dégradée + halo (texte blanc sur la partie magenta, flèche sur l'orange) */
+@utility bg-cta-gradient {
+  background-image: linear-gradient(90deg, #d81b7f 0%, #e8178a 45%, #ff4f6a 82%, #ff8c2e 100%);
+}
+
+@utility shadow-glow {
+  box-shadow:
+    0 0 0 4px rgb(255 255 255 / 0.75),
+    0 0 0 5px rgb(238 15 140 / 0.08),
+    0 14px 34px -10px rgb(238 15 140 / 0.55),
+    0 6px 16px -8px rgb(255 140 46 / 0.45);
+}
+
+@keyframes hx-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--hx-rot, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(var(--hx-rot, 0deg));
+  }
+}
+
+@utility animate-float {
+  animation: hx-float 6s ease-in-out infinite;
+}
