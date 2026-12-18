@@ -1,27 +1,38 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { CalendarDays, Info, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Info, Minus, PartyPopper, Plus, SlidersHorizontal, X } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { Button, ButtonLink } from "../components/Button";
 import { ProteinRing } from "../components/ProteinRing";
 import { Orbit } from "../components/Orbit";
 import { DISCLAIMER } from "../config";
 import { track } from "../lib/analytics";
+import { saveMyAdjustments, type MyPlan } from "../lib/access";
 import { computePlan, perMeal, type PlanAdjustments, type Temps } from "../lib/plan";
-import { loadAdjustments, loadOnboarding, saveAdjustments } from "../lib/storage";
 
-export default function PlanReveal() {
-  const { answers, completed } = loadOnboarding();
-  const [adj, setAdj] = useState<PlanAdjustments>(() => loadAdjustments());
+/** Verdict et plan complets : affichés uniquement après paiement (voir PlanGate). */
+export default function PlanReveal({ data, justUnlocked }: { data: MyPlan; justUnlocked?: boolean }) {
+  const { answers } = data;
+  const [adj, setAdj] = useState<PlanAdjustments>(data.adjustments);
   const [adjusting, setAdjusting] = useState(false);
-  const ready = completed && answers.tailleCm && answers.poidsKg;
-  const plan = useMemo(() => (ready ? computePlan(answers, adj) : null), [ready, answers, adj]);
+  const [saveError, setSaveError] = useState("");
+  const plan = useMemo(() => computePlan(answers, adj), [answers, adj]);
 
   useEffect(() => {
-    if (ready) track("plan_view");
-  }, [ready]);
+    track("plan_view");
+  }, []);
 
-  if (!plan) return <Navigate to="/bilan" replace />;
+  const persist = async (v: PlanAdjustments) => {
+    const previous = adj;
+    setAdj(v);
+    setAdjusting(false);
+    setSaveError("");
+    try {
+      await saveMyAdjustments(v);
+    } catch (e) {
+      setAdj(previous);
+      setSaveError(e instanceof Error ? e.message : "Enregistrement impossible");
+    }
+  };
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-cream">
@@ -31,6 +42,11 @@ export default function PlanReveal() {
       </header>
 
       <main className="relative mx-auto max-w-md px-5 pb-40">
+        {justUnlocked && (
+          <p className="animate-fade-up mt-2 inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[14px] font-bold text-success shadow-soft">
+            <PartyPopper size={17} /> Paiement confirmé, votre plan est débloqué
+          </p>
+        )}
         <h1 className="animate-fade-up mt-4 text-[32px] font-extrabold leading-tight">
           {answers.prenom}, voici votre <span className="text-brand">plan HORMYX</span>
         </h1>
@@ -107,13 +123,14 @@ export default function PlanReveal() {
           </p>
         </details>
 
+        {saveError && <p className="mt-3 text-center text-[15px] font-semibold text-[#c0392b]">{saveError}</p>}
         <p className="mt-6 text-center text-[14px] text-muted">{DISCLAIMER}</p>
       </main>
 
       <footer className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-cream via-cream to-cream/0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
         <div className="mx-auto max-w-md px-5">
-          <ButtonLink to="/compte" block arrow>
-            Sauvegarder mon plan
+          <ButtonLink to="/app" block arrow>
+            Commencer mon programme
           </ButtonLink>
         </div>
       </footer>
@@ -122,16 +139,8 @@ export default function PlanReveal() {
         <AdjustSheet
           initial={{ proteinesJour: plan.proteinesJour, seancesSemaine: plan.seancesSemaine, dureeSeance: plan.dureeSeance }}
           onClose={() => setAdjusting(false)}
-          onSave={(v) => {
-            setAdj(v);
-            saveAdjustments(v);
-            setAdjusting(false);
-          }}
-          onReset={() => {
-            setAdj({});
-            saveAdjustments({});
-            setAdjusting(false);
-          }}
+          onSave={(v) => void persist(v)}
+          onReset={() => void persist({})}
         />
       )}
     </div>

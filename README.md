@@ -2,16 +2,23 @@
 
 Application web (PWA, mobile-first) qui aide les femmes de 40 à 60 ans en périménopause et ménopause à garder leur muscle et maîtriser leur ventre : **scanner son assiette, faire sa séance, noter ses symptômes**.
 
-Stack : React + Vite + TypeScript + Tailwind CSS v4. Supabase (UE) et Stripe arrivent à l'étape 2.
+Stack : React + Vite + TypeScript + Tailwind CSS v4 · Supabase (région UE : base, auth, Edge Functions) · Stripe (abonnement).
+
+**Mise en ligne du paiement : voir [docs/MISE-EN-LIGNE.md](docs/MISE-EN-LIGNE.md).** Sans configuration, le site tourne en mode aperçu (paiement simulé).
 
 ## Démarrer
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm test           # calculs du plan
+npm run dev              # http://localhost:5173
+npm test                 # calcul du plan, validation serveur, Stripe
+npm run test:db          # tables + RLS (PostgreSQL local)
+npm run check:functions  # types des Edge Functions (Deno)
+npm run test:e2e         # tunnel de paiement contre un faux backend (Playwright)
 npm run build
 ```
+
+Après toute modification de `src/lib/plan.ts` : `npm run sync:shared` (copie le calcul vers les fonctions serveur ; un test vérifie que les deux sont identiques).
 
 Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, les analytics restent inactives.
 
@@ -20,7 +27,7 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Landing + onboarding complet + révélation du plan (sans compte) | ✅ livré |
-| 2 | Auth Supabase + Stripe abonnement + webhooks + blocage d'accès | écrans `/compte` et `/abonnement` prêts (aperçu), branchement à faire |
+| 2 | Auth Supabase + Stripe abonnement + webhooks + blocage d'accès | ✅ livré (à configurer : voir docs/MISE-EN-LIGNE.md) |
 | 3 | Aujourd'hui + Séances + Check-in | à faire |
 | 4 | Scan d'assiette IA + Assiette | à faire |
 | 5 | Suivi, insights, rapport PDF | à faire |
@@ -29,10 +36,21 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 
 ## Parcours
 
-- `/` landing · `/bilan` onboarding (24 écrans, reprise automatique) · `/plan` révélation du plan · `/compte` sauvegarde du plan · `/abonnement` paywall · `/connexion` · `/legal/*`
+Le tunnel est pensé pour convertir : **le verdict et le plan se débloquent au paiement**, juste après le questionnaire, sans inscription préalable.
+
+- `/` landing
+- `/bilan` questionnaire (24 écrans, reprise automatique)
+- `/plan` fin du bilan : verdict verrouillé + paiement ; après paiement, verdict et plan complets
+- `/merci` retour de Stripe : compte créé avec l'email du paiement, connexion automatique
+- `/connexion` abonnées : code à 6 chiffres par email, Google, Apple
+- `/app` espace abonnée (bloqué sans abonnement actif)
+- `/legal/*`
 
 ## Où modifier quoi
 
+- **Tables et règles d'accès (RLS)** : `supabase/migrations/`.
+- **Fonctions serveur** : `supabase/functions/` (`save-plan`, `create-checkout-session`, `claim-checkout`, `create-portal-session`, `stripe-webhook`).
+- **Écran de paiement** : `src/pages/Paywall.tsx`.
 - **Calculs du plan** : `src/lib/plan.ts` (code pur, testé dans `plan.test.ts`, prévu pour être exécuté dans une Edge Function à l'étape 2).
 - **Questions de l'onboarding** : `src/onboarding/steps.ts`.
 - **Bandeau de confiance, avis, réseaux sociaux, prix, mention légale** : `src/config.ts`. Les listes vides masquent leur section : n'y mettre **que du vrai**.
@@ -45,7 +63,8 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 - **Polices auto-hébergées** (Fontsource) : pas d'appel à Google Fonts, ce qui évite un transfert d'IP vers Google (RGPD) et accélère le chargement mobile.
 - **Cookies (CNIL)** : rien n'est chargé avant le choix ; « Tout refuser » a le même poids que « Tout accepter » ; choix conservé 6 mois.
 - **Données de santé** : consentement explicite dans l'onboarding ; les réponses du bilan ne sont jamais envoyées aux pixels Meta et TikTok, qui ne reçoivent que les événements du tunnel ; PostHog sans enregistrement d'écran.
-- Les réponses de l'onboarding sont stockées en local (`localStorage`) en attendant le compte.
+- Les réponses du bilan restent sur l'appareil jusqu'au paiement, puis sont envoyées au serveur (plan recalculé côté serveur) et effacées de l'appareil.
+- L'accès est vérifié côté serveur : une utilisatrice ne lit que ses propres données (RLS) et ne peut ni écrire son plan ni s'attribuer un abonnement.
 
 ## À valider avant lancement
 

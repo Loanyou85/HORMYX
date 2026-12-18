@@ -1,0 +1,12 @@
+<!-- Email de connexion HORMYX : code à 6 chiffres (fiable sur mobile) + lien. -->
+<div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;color:#2B1A2E">
+  <p style="font-size:20px;font-weight:700;letter-spacing:.02em;margin:0 0 24px">HORMYX</p>
+  <p style="font-size:17px;line-height:1.5;margin:0 0 16px">Voici votre code de connexion :</p>
+  <p style="font-size:34px;font-weight:800;letter-spacing:.35em;margin:0 0 24px;color:#D81B7F">{{ .Token }}</p>
+  <p style="font-size:16px;line-height:1.5;margin:0 0 24px">Ou appuyez sur ce bouton depuis le navigateur où vous avez demandé le code :</p>
+  <p style="margin:0 0 32px">
+    <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#D81B7F;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:16px 28px;border-radius:999px">Me connecter</a>
+  </p>
+  <p style="font-size:14px;line-height:1.5;color:#7D6E7B;margin:0">Ce code expire dans 1 heure. Si vous n'avez rien demandé, ignorez cet email.</p>
+  <p style="font-size:13px;line-height:1.5;color:#7D6E7B;margin:24px 0 0">HORMYX est un programme de bien-être et ne remplace pas un avis médical.</p>
+</div>

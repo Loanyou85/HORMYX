@@ -1,0 +1,64 @@
+/**
+ * Crée la session Stripe Checkout (abonnement mensuel).
+ * Appelable SANS compte : le tunnel va du questionnaire au paiement sans
+ * étape d'inscription (le compte est créé après paiement avec l'email Stripe).
+ * Si l'utilisatrice est connectée (réabonnement), son client Stripe est réutilisé.
+ */
+import { admin, getUser, stripe } from "../_shared/clients.ts";
+import { env, json, preflight } from "../_shared/http.ts";
+
+Deno.serve(async (req) => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  try {
+    const body = await req.json().catch(() => ({}));
+    if (body.renonciation !== true) return json(req, { error: "Renonciation au droit de rétractation requise" }, 400);
+
+    const user = await getUser(req);
+    const site = env("SITE_URL");
+    let customer: string | undefined;
+    if (user) {
+      const { data: active } = await admin.rpc("is_subscriber", { uid: user.id });
+      if (active) return json(req, { alreadySubscribed: true });
+      const { data } = await admin.from("customers").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
+      customer = data?.stripe_customer_id;
+    }
+
+    const trialDays = Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      line_items: [{ price: env("STRIPE_PRICE_ID"), quantity: 1 }],
+      success_url: `${site}/merci?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${site}/plan?paiement=annule`,
+      locale: "fr",
+      ...(customer ? { customer } : user?.email ? { customer_email: user.email } : {}),
+      client_reference_id: user?.id,
+      metadata: user ? { user_id: user.id } : {},
+      subscription_data: {
+        metadata: user ? { user_id: user.id } : {},
+        ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
+      },
+      allow_promotion_codes: Deno.env.get("STRIPE_ALLOW_PROMO") === "true",
+      custom_text: {
+        submit: {
+          message: trialDays > 0
+            ? `Essai gratuit de ${trialDays} jours, puis 12,99 € par mois. Résiliable à tout moment depuis votre profil.`
+            : "Prélèvement de 12,99 € aujourd'hui, puis chaque mois. Résiliable à tout moment depuis votre profil.",
+        },
+      },
+    });
+
+    // Preuve de l'acceptation des CGV et de la renonciation (art. L221-28 13° C. conso).
+    await admin.from("checkout_consents").insert({
+      user_id: user?.id ?? null,
+      cgv_version: Deno.env.get("CGV_VERSION") ?? "2026-12",
+      renonciation_retractation: true,
+      stripe_session_id: session.id,
+    });
+
+    return json(req, { url: session.url });
+  } catch (e) {
+    console.error("create-checkout-session", e);
+    return json(req, { error: "Paiement momentanément indisponible" }, 500);
+  }
+});

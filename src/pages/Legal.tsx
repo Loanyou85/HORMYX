@@ -21,8 +21,9 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
     sections: [
       ["Objet", "HORMYX est un programme de bien-être numérique accessible par abonnement mensuel. Il ne constitue pas un avis médical."],
       ["Prix et paiement", "L'abonnement coûte 12,99 € TTC par mois, prélevé à la souscription puis chaque mois à la même date, par Stripe."],
+      ["Compte", "Le compte est créé automatiquement à partir de l'adresse email saisie lors du paiement. La connexion se fait par un code à usage unique envoyé à cette adresse."],
       ["Durée et résiliation", "L'abonnement est sans engagement. Il peut être résilié à tout moment depuis le profil, en un clic ; l'accès reste ouvert jusqu'à la fin de la période payée."],
-      ["Droit de rétractation", "Le contenu numérique étant fourni immédiatement, l'abonnée qui demande l'accès immédiat et reconnaît perdre son droit de rétractation (art. L221-28 du Code de la consommation) ne peut plus l'exercer une fois l'accès commencé."],
+      ["Droit de rétractation", "Le contenu numérique étant fourni immédiatement, l'abonnée qui demande l'accès immédiat et reconnaît perdre son droit de rétractation (art. L221-28 du Code de la consommation) ne peut plus l'exercer une fois l'accès commencé. Cet accord est enregistré avec sa date, et confirmé par l'email de reçu de paiement."],
       ["Médiation", "[Coordonnées du médiateur de la consommation.]"],
     ],
   },

@@ -5,3 +5,9 @@ interface ImportMetaEnv {
   readonly VITE_META_PIXEL_ID?: string;
   readonly VITE_TIKTOK_PIXEL_ID?: string;
 }
+interface ImportMetaEnv {
+  readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_SUPABASE_ANON_KEY?: string;
+  /** Jours d'essai gratuit affichés (doit correspondre à STRIPE_TRIAL_DAYS côté serveur). */
+  readonly VITE_TRIAL_DAYS?: string;
+}
