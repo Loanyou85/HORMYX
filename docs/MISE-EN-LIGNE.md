@@ -73,17 +73,12 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
 
 1. Sur [supabase.com](https://supabase.com), **New project** :
    nom `hormyx`, région **West EU (Paris)** (données de santé : UE obligatoire), mot de passe de base généré et conservé.
-2. **SQL Editor → New query** : collez tout le contenu du fichier
-   [`supabase/migrations/20261218000000_init.sql`](../supabase/migrations/20261218000000_init.sql), puis **Run**.
-   Vous devez voir « Success. No rows returned ».
-   Recommencez avec une **nouvelle requête** pour le second fichier,
-   [`supabase/migrations/20261219000000_app_quotidien.sql`](../supabase/migrations/20261219000000_app_quotidien.sql)
-   (séances, check-ins, repas), puis le troisième,
-   [`supabase/migrations/20261220000000_scan.sql`](../supabase/migrations/20261220000000_scan.sql)
-   (limite de 15 scans par jour), puis le quatrième,
-   [`supabase/migrations/20261221000000_suivi.sql`](../supabase/migrations/20261221000000_suivi.sql)
-   (bilan hebdomadaire : tour de taille, poids, force).
-   Toujours dans l'ordre des dates : `init`, `app_quotidien`, `scan`, puis `suivi`.
+2. **SQL Editor → New query** : collez **tout** le contenu du fichier
+   [`supabase/setup-complet.sql`](../supabase/setup-complet.sql) (bouton « Copy raw file » sur GitHub), puis **Run**.
+   La dernière ligne du résultat doit afficher **« OK : base HORMYX prête (14 tables) »**.
+   - Ce fichier installe toute la base d'un coup (il regroupe les 4 fichiers de `supabase/migrations/`).
+   - Vous pouvez le relancer sans risque, par exemple après une mise à jour d'HORMYX : ce qui existe déjà est conservé.
+   - ⚠️ Désactivez la traduction automatique de Chrome sur supabase.com et github.com (icône de traduction dans la barre d'adresse → « Ne jamais traduire ce site ») : une fois traduit, le code SQL ne fonctionne plus.
 3. **Authentication → URL Configuration** :
    - Site URL : votre `SITE_URL`
    - Redirect URLs : ajoutez `https://votre-site/auth/callback`
@@ -186,8 +181,9 @@ Sous un message d'erreur, le site affiche un **code** qui dit quoi régler :
 | « Failed to fetch » ou erreur CORS dans la console | l'adresse ouverte n'est pas dans `ALLOWED_ORIGINS` / `SITE_URL` (attention au `www` et au `/` final) |
 | « Le scan n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
 | « Le scan est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `scan-plate`) |
-| « Enregistrement impossible » sur le bilan de la semaine | la migration `20261221000000_suivi.sql` n'a pas été exécutée |
-| « Enregistrement impossible » sur un repas, une séance ou un check-in | la migration `20261219000000_app_quotidien.sql` n'a pas été exécutée |
+| « la fonction public.touch_updated_at() n'existe pas » dans Supabase | le 1er fichier n'a pas été exécuté : lancez `supabase/setup-complet.sql` en entier |
+| « Enregistrement impossible » sur le bilan de la semaine | la base n'est pas complète : lancez `supabase/setup-complet.sql` en entier |
+| « Enregistrement impossible » sur un repas, une séance ou un check-in | la base n'est pas complète : lancez `supabase/setup-complet.sql` en entier |
 
 Les erreurs détaillées sont visibles dans **Supabase → Edge Functions → la fonction → Logs**.
 
