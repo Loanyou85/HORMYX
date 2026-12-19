@@ -194,16 +194,16 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   ok(p.url().endsWith('/connexion'), 'redirigée vers la connexion');
   ok(await p.evaluate(() => localStorage.getItem('hormyx.coach')) === null, 'coach : conversation effacée à la déconnexion');
 
-  // 6. Connexion par code à 6 chiffres
+  // 6. Connexion par code reçu par email (8 chiffres, comme le projet réel)
   await p.getByPlaceholder('vous@exemple.fr').fill('claire@test.fr');
   await fetch(MOCK + '/__otpFails');
   await p.getByRole('button', { name: /Recevoir mon lien/ }).click();
   await p.getByText(/Code : envoi_email_/).waitFor({ timeout: 5000 }).then(() => ok(true, 'email non envoyé : code de diagnostic affiché'), () => ok(false, 'email non envoyé : code de diagnostic affiché'));
   await p.getByRole('button', { name: /Recevoir mon lien/ }).click();
-  await p.getByLabel('Code à 6 chiffres').fill('000000');
+  await p.getByLabel('Code reçu par email').fill('00000000');
   await p.getByRole('button', { name: /Me connecter/ }).click(); await p.waitForTimeout(600);
   ok(await p.getByRole('alert').isVisible(), 'mauvais code refusé avec message');
-  await p.getByLabel('Code à 6 chiffres').fill('123456');
+  await p.getByLabel('Code reçu par email').fill('1234 5678');
   await p.getByRole('button', { name: /Me connecter/ }).click();
   await p.waitForURL('**/app', { timeout: 8000 }); ok(true, 'bon code : retour direct dans l’app');
 

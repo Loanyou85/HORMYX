@@ -42,7 +42,7 @@ Le tunnel est pensé pour convertir : **le verdict et le plan se débloquent au 
 - `/bilan` questionnaire (24 écrans, reprise automatique)
 - `/plan` fin du bilan : verdict verrouillé + paiement ; après paiement, verdict et plan complets
 - `/merci` retour de Stripe : compte créé avec l'email du paiement, connexion automatique
-- `/connexion` abonnées : code à 6 chiffres par email, Google, Apple
+- `/connexion` abonnées : code ou lien par email, Google, Apple
 - `/app` espace abonnée (bloqué sans abonnement actif)
 - `/legal/*`
 

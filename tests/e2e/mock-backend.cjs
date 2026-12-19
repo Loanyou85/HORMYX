@@ -38,7 +38,7 @@ http.createServer((req, res) => {
       case '/__otpFails':
         state.otpFails = true; return send(200, {});
       case '/auth/v1/verify':
-        if (json.token && json.token !== '123456') return send(400, { code: 'otp_expired', msg: 'Token has expired or is invalid' });
+        if (json.token && json.token !== '12345678') return send(400, { code: 'otp_expired', msg: 'Token has expired or is invalid' });
         state.subscriber = true;
         return send(200, session());
       case '/auth/v1/user':

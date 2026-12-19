@@ -33,7 +33,7 @@ const PROVIDERS = (import.meta.env.VITE_AUTH_PROVIDERS ?? "")
 
 /**
  * Connexion des abonnées (le compte est créé automatiquement au paiement).
- * Code à 6 chiffres reçu par email : fiable sur mobile, même quand l'email
+ * Code reçu par email (6 à 10 chiffres selon le réglage Supabase « Email OTP Length ») : fiable sur mobile, même quand l'email
  * s'ouvre dans une autre application que le navigateur. Le lien fonctionne aussi.
  */
 export default function Login() {
@@ -44,6 +44,8 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
+  // La longueur du code dépend du réglage Supabase (6 par défaut, 8 sur certains projets) : on accepte 6 à 10 chiffres.
+  const codeOk = code.length >= 6 && code.length <= 10;
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const redirectTo = `${window.location.origin}/auth/callback`;
 
@@ -72,7 +74,7 @@ export default function Login() {
   };
 
   const verify = async () => {
-    if (!supabase || code.length !== 6) return;
+    if (!supabase || !codeOk) return;
     setBusy(true);
     setError("");
     const { error: e } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
@@ -155,7 +157,7 @@ export default function Login() {
           <>
             <h1 className="mt-2 text-[30px] font-extrabold leading-tight">Ouvrez votre email</h1>
             <p className="mt-2 text-[17px] text-muted">
-              Nous venons d'écrire à <strong className="text-ink">{email}</strong>. Appuyez sur le <strong className="text-ink">lien de connexion</strong> de l'email. S'il contient un code à 6 chiffres, vous pouvez aussi le saisir ci-dessous.
+              Nous venons d'écrire à <strong className="text-ink">{email}</strong>. Appuyez sur le <strong className="text-ink">lien de connexion</strong> de l'email. Vous pouvez aussi saisir ci-dessous le code qu'il contient.
             </p>
             <p className="mt-2 text-[15px] text-muted">Rien reçu après 2 minutes ? Regardez dans les spams ou « Promotions ».</p>
             <form
@@ -169,14 +171,14 @@ export default function Login() {
                 autoFocus
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={6}
+                maxLength={10}
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                aria-label="Code à 6 chiffres"
-                placeholder="••••••"
-                className="h-16 w-full rounded-[18px] border-2 border-transparent bg-cream text-center text-[30px] font-extrabold tracking-[0.5em] outline-none focus:border-cta"
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                aria-label="Code reçu par email"
+                placeholder="••••••••"
+                className="h-16 w-full rounded-[18px] border-2 border-transparent bg-cream text-center text-[28px] font-extrabold tracking-[0.3em] outline-none focus:border-cta"
               />
-              <Button block arrow type="submit" disabled={code.length !== 6 || busy}>
+              <Button block arrow type="submit" disabled={!codeOk || busy}>
                 {busy ? "Vérification…" : "Me connecter"}
               </Button>
               <Button block variant="ghost" type="button" onClick={() => void sendCode()} disabled={busy}>

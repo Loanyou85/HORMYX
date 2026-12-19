@@ -91,7 +91,7 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
      expéditeur `bonjour@hormyx.io`, nom `HORMYX`.
 5. **Authentication → Email Templates → Magic Link** (modifiable une fois le SMTP branché) :
    - Sujet : `Votre code de connexion HORMYX`
-   - Corps : collez le contenu de [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) (code à 6 chiffres + lien).
+   - Corps : collez le contenu de [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) (code de connexion + lien).
    - Sans ce modèle, l'email (en anglais) ne contient que le lien : la connexion marche quand même, le code en plus est seulement plus pratique.
 6. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs : une fois activés dans Supabase,
    ajoutez `VITE_AUTH_PROVIDERS=google,apple` dans Vercel pour afficher les boutons (sinon ils restent cachés).
