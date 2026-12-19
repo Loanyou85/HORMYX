@@ -2,7 +2,7 @@
 -- HORMYX : installation complète de la base (fichier généré, ne pas modifier).
 -- Copiez TOUT ce fichier dans Supabase → SQL Editor → New query → Run.
 -- Vous pouvez le relancer sans risque : ce qui existe déjà est conservé.
--- Source : 20261218000000_init.sql, 20261219000000_app_quotidien.sql, 20261220000000_scan.sql, 20261221000000_suivi.sql
+-- Source : 20261218000000_init.sql, 20261219000000_app_quotidien.sql, 20261220000000_scan.sql, 20261221000000_suivi.sql, 20261222000000_coach.sql
 -- =====================================================================
 begin;
 
@@ -342,6 +342,44 @@ drop policy if exists "bilan hebdo: modification" on public.weekly_checks;
 create policy "bilan hebdo: modification" on public.weekly_checks for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_subscriber());
 
+-- ---------------------------------------------------------------------
+-- 20261222000000_coach.sql
+-- ---------------------------------------------------------------------
+-- HORMYX étape 6 : limite d'usage du coach IA.
+-- Les conversations ne sont PAS stockées sur le serveur (elles restent sur le téléphone).
+create table if not exists public.coach_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day date not null,
+  count smallint not null default 0,
+  primary key (user_id, day)
+);
+alter table public.coach_usage enable row level security;
+-- Aucune policy : table réservée au serveur.
+
+-- Réserve un message pour la journée. Renvoie le nombre restant, ou -1 si la limite est atteinte.
+create or replace function public.consume_coach(p_user uuid, p_day date, p_limit int)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n int;
+begin
+  insert into public.coach_usage as c (user_id, day, count)
+  values (p_user, p_day, 1)
+  on conflict (user_id, day) do update set count = c.count + 1
+    where c.count < p_limit
+  returning c.count into n;
+  if n is null then
+    return -1;
+  end if;
+  return p_limit - n;
+end;
+$$;
+revoke all on function public.consume_coach(uuid, date, int) from public, anon, authenticated;
+grant execute on function public.consume_coach(uuid, date, int) to service_role;
+
 commit;
 
 -- Vérification : doit afficher « OK »
@@ -359,9 +397,11 @@ select case when to_regclass('public.profiles') is not null
   and to_regclass('public.meals') is not null
   and to_regclass('public.scan_usage') is not null
   and to_regclass('public.weekly_checks') is not null
+  and to_regclass('public.coach_usage') is not null
   and to_regprocedure('public.touch_updated_at()') is not null
   and to_regprocedure('public.is_subscriber(uuid)') is not null
   and to_regprocedure('public.consume_scan(uuid,date,integer)') is not null
-  then 'OK : base HORMYX prête (14 tables)'
+  and to_regprocedure('public.consume_coach(uuid,date,integer)') is not null
+  then 'OK : base HORMYX prête (15 tables)'
   else 'INCOMPLET : relancez tout le fichier'
 end as resultat;

@@ -37,6 +37,10 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
         "Scan d'assiette",
         "Quand vous scannez un repas, la photo est envoyée, réduite et sans votre nom ni email, à Anthropic (fournisseur du modèle d'IA Claude, États-Unis) pour estimer les protéines. Elle n'est pas conservée par HORMYX ; seul le résultat que vous validez est enregistré. Transfert encadré par les clauses contractuelles types de la Commission européenne. [À compléter : durée de rétention côté fournisseur selon le contrat signé.]",
       ],
+      [
+        "Coach IA",
+        "Quand vous posez une question au coach, votre question, les derniers échanges de la conversation et un résumé de votre profil (prénom, âge, situation du cycle, gênes, objectif, préférences alimentaires, plan HORMYX, moyennes de vos check-ins des 7 derniers jours, protéines et séances notées) sont envoyés, sans votre email, à Anthropic (fournisseur du modèle d'IA Claude, États-Unis) pour rédiger la réponse. HORMYX ne conserve pas la conversation sur ses serveurs : elle reste sur votre téléphone, et vous pouvez l'effacer à tout moment (elle est aussi effacée à la déconnexion). Seul un compteur de questions par jour est enregistré. Transfert encadré par les clauses contractuelles types de la Commission européenne. [À compléter : durée de rétention côté fournisseur selon le contrat signé.]",
+      ],
       ["Vos droits", "Accès, rectification, effacement, portabilité, opposition. Export et suppression du compte disponibles depuis le profil. Réclamation possible auprès de la CNIL."],
     ],
   },
@@ -47,6 +51,7 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
       ["Pourquoi ?", "Uniquement pour personnaliser votre programme (objectif protéines, niveau de séance, priorités) et vous montrer votre évolution."],
       ["Base légale", "Votre consentement explicite (article 9.2.a du RGPD), recueilli par une case dédiée lors du bilan. Vous pouvez le retirer à tout moment."],
       ["Scan d'assiette", "La photo d'un repas n'est pas une donnée de santé. Pour adapter le conseil, seuls votre repère de protéines par repas et vos préférences alimentaires (végétarienne, sans lactose, sans gluten) accompagnent la photo, sans votre nom ni email."],
+      ["Coach IA", "Le coach utilise un résumé de vos données de santé (moyennes de vos check-ins, gênes, situation du cycle) pour adapter ses réponses, sur la base de votre consentement. Ce résumé et vos questions sont transmis au fournisseur d'IA uniquement pour rédiger la réponse, sans votre email. Le coach donne des conseils généraux de bien-être : il ne pose aucun diagnostic et ne remplace pas un avis médical."],
       ["Ce que nous ne faisons jamais", "Vendre vos données, les transmettre aux régies publicitaires (Meta, TikTok), les utiliser pour un diagnostic."],
       ["Hébergement et sécurité", "Hébergement dans l'Union européenne, chiffrement en transit et au repos. [Préciser si l'hébergeur est certifié HDS si requis.]"],
       ["Conservation", "[Durée de conservation après résiliation.] Suppression immédiate et définitive à la suppression du compte."],

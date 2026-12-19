@@ -135,6 +135,46 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   const seen = (t) => p.getByText(t).waitFor({ timeout: 5000 }).then(() => true, () => false);
   ok((await seen('Séance faite')) && (await seen('Check-in fait')), 'Aujourd’hui : séance et check-in cochés');
 
+  // 3d-bis. Coach IA : bouton flottant, suggestion, réponse, alerte, panne, effacement
+  await p.getByRole('button', { name: 'Ouvrir le coach' }).click();
+  const coach = p.getByRole('dialog', { name: 'Votre coach' });
+  await coach.waitFor();
+  ok(await coach.getByText('Ne remplace pas un avis médical', { exact: false }).isVisible(), 'coach : mention médicale visible');
+  await coach.getByRole('button', { name: /Que manger le soir pour éviter les fringales/ }).click();
+  await coach.getByText('Réponse du coach n°1', { exact: false }).waitFor({ timeout: 5000 });
+  ok(true, 'coach : réponse à une suggestion');
+  await coach.getByLabel('Votre question').fill('J’ai des saignements alors que je suis ménopausée');
+  await coach.getByRole('button', { name: 'Envoyer' }).click();
+  await coach.getByText('Réponse du coach n°2', { exact: false }).waitFor({ timeout: 5000 });
+  ok(await coach.getByText('l’avis de votre médecin', { exact: false }).or(coach.getByText("l'avis de votre médecin", { exact: false })).isVisible(), 'coach : renvoi vers le médecin affiché');
+  let st3 = await (await fetch(MOCK + '/__state')).json();
+  ok(st3.coach[1].length === 3 && st3.coach[1][0].role === 'user' && st3.coach[1][1].role === 'assistant', 'coach : la conversation est envoyée avec son contexte');
+  ok(await coach.getByText('Encore 3 questions', { exact: false }).isVisible(), 'coach : questions restantes affichées');
+  // Urgence : réponse immédiate, sans appel au serveur
+  await coach.getByLabel('Votre question').fill('J’ai une douleur dans la poitrine');
+  await coach.getByLabel('Votre question').press('Enter');
+  await coach.getByRole('link', { name: 'Appeler le 15' }).waitFor({ timeout: 3000 });
+  st3 = await (await fetch(MOCK + '/__state')).json();
+  ok(st3.coach.length === 2 && (await coach.getByRole('link', { name: 'Appeler le 15' }).getAttribute('href')) === 'tel:15', 'coach : urgence → appeler le 15, sans IA');
+  // Panne puis « Réessayer »
+  await fetch(MOCK + '/__coachFails');
+  await coach.getByLabel('Votre question').fill('Et pour le petit-déjeuner ?');
+  await coach.getByRole('button', { name: 'Envoyer' }).click();
+  await coach.getByText('momentanément indisponible', { exact: false }).waitFor({ timeout: 5000 });
+  await coach.getByRole('button', { name: 'Réessayer' }).click();
+  await coach.getByText('Réponse du coach n°4', { exact: false }).waitFor({ timeout: 5000 });
+  ok(true, 'coach : panne puis réessai réussi');
+  // La conversation reste sur le téléphone après fermeture / réouverture
+  await coach.getByRole('button', { name: 'Fermer le coach' }).click();
+  ok(await coach.count() === 0, 'coach : fermé');
+  await p.getByRole('button', { name: 'Ouvrir le coach' }).click();
+  await coach.getByText('Réponse du coach n°4', { exact: false }).waitFor({ timeout: 3000 });
+  ok(true, 'coach : conversation conservée sur le téléphone');
+  await coach.getByRole('button', { name: 'Effacer la conversation' }).click();
+  await coach.getByRole('button', { name: 'Effacer', exact: true }).click();
+  ok(await coach.getByText('Réponse du coach', { exact: false }).count() === 0 && await coach.getByText('Pour commencer').isVisible(), 'coach : conversation effacée');
+  await p.keyboard.press('Escape');
+
   // 3e. Profil : portail Stripe
   await p.getByRole('link', { name: 'Mon profil' }).click();
   const [exp] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exporter mes données' }).click()]);
@@ -152,6 +192,7 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   await p.goto(SITE + '/app'); await p.waitForTimeout(1000);
   ok(!p.url().endsWith('/app'), 'app bloquée après déconnexion');
   ok(p.url().endsWith('/connexion'), 'redirigée vers la connexion');
+  ok(await p.evaluate(() => localStorage.getItem('hormyx.coach')) === null, 'coach : conversation effacée à la déconnexion');
 
   // 6. Connexion par code à 6 chiffres
   await p.getByPlaceholder('vous@exemple.fr').fill('claire@test.fr');

@@ -83,6 +83,17 @@ http.createServer((req, res) => {
         if (json.mediaType !== 'image/jpeg' || !/^[A-Za-z0-9+/]+=*$/.test(json.image || '')) return send(400, { error: 'Photo illisible' });
         if (state.scanFails) return send(503, { error: 'Le scan est momentanément indisponible. Notez votre repas à la main.' });
         return send(200, { result: { est_un_repas: true, plat: 'Poulet, riz et brocoli', proteines_g: 35, legumes: 'peu', conseil: 'Belle assiette ! Doublez le brocoli pour remplir la moitié de l’assiette.' }, repereRepas: 30 });
+      case '/functions/v1/coach': {
+        const msgs = Array.isArray(json.messages) ? json.messages : [];
+        const last = msgs[msgs.length - 1];
+        if (!last || last.role !== 'user' || !last.content) return send(400, { error: 'Message vide' });
+        state.coach = (state.coach || []).concat([msgs]);
+        if (state.coachFails) { state.coachFails = false; return send(503, { error: 'Le coach est momentanément indisponible. Réessayez dans quelques minutes.' }); }
+        const alerte = /saign/i.test(last.content) ? 'medecin' : null;
+        return send(200, { reply: `Réponse du coach n°${state.coach.length} : visez 25 g de protéines au dîner.`, alerte, restants: 3 });
+      }
+      case '/__coachFails':
+        state.coachFails = true; return send(200, {});
       case '/__scanFails':
         state.scanFails = true; return send(200, {});
       case '/functions/v1/delete-account':

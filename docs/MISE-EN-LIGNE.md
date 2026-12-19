@@ -50,7 +50,7 @@ Les analytics ne se chargent qu'après accord dans le bandeau cookies ; s'ils so
 | `STRIPE_ALLOW_PROMO` | non | `false` (défaut) ou `true` pour afficher le champ « code promo » dans Stripe | à choisir |
 | `CGV_VERSION` | non | `2026-12` (défaut). Changez-la quand vous modifiez les CGV : la version acceptée est enregistrée à chaque paiement | à choisir |
 | `HEALTH_CONSENT_VERSION` | non | `2026-12` (défaut). Même principe pour le consentement données de santé | à choisir |
-| `ANTHROPIC_API_KEY` | pour le scan | `sk-ant-api…` | [platform.claude.com](https://platform.claude.com) → Settings → API Keys → Create Key. Sans elle, le bouton de scan propose la saisie à la main |
+| `ANTHROPIC_API_KEY` | pour le scan et le coach | `sk-ant-api…` | [platform.claude.com](https://platform.claude.com) → Settings → API Keys → Create Key. Sans elle, le scan propose la saisie à la main et le coach affiche « pas encore activé » |
 
 **À ne pas ajouter** : `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`.
 Supabase les fournit automatiquement à chaque fonction (et refuse les noms commençant par `SUPABASE_`).
@@ -88,7 +88,7 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
 5. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs au lancement.
 6. Avant le lancement réel : **Authentication → SMTP Settings**, branchez un service d'envoi (Brevo, Resend…). L'envoi intégré de Supabase est limité à quelques emails par heure, suffisant pour tester.
 
-## Étape 3 : Supabase, les 7 fonctions serveur (15 min)
+## Étape 3 : Supabase, les 8 fonctions serveur (15 min)
 
 Pour chaque fonction ci-dessous : **Edge Functions → Deploy a new function → Via Editor**,
 donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du fichier, puis **Deploy**.
@@ -99,6 +99,7 @@ donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du 
 | `create-portal-session` | [`deploy/supabase-functions/create-portal-session.ts`](../deploy/supabase-functions/create-portal-session.ts) | **activé** |
 | `delete-account` | [`deploy/supabase-functions/delete-account.ts`](../deploy/supabase-functions/delete-account.ts) | **activé** |
 | `scan-plate` | [`deploy/supabase-functions/scan-plate.ts`](../deploy/supabase-functions/scan-plate.ts) | **activé** |
+| `coach` | [`deploy/supabase-functions/coach.ts`](../deploy/supabase-functions/coach.ts) | **activé** |
 | `create-checkout-session` | [`deploy/supabase-functions/create-checkout-session.ts`](../deploy/supabase-functions/create-checkout-session.ts) | **désactivé** |
 | `claim-checkout` | [`deploy/supabase-functions/claim-checkout.ts`](../deploy/supabase-functions/claim-checkout.ts) | **désactivé** |
 | `stripe-webhook` | [`deploy/supabase-functions/stripe-webhook.ts`](../deploy/supabase-functions/stripe-webhook.ts) | **désactivé** |
@@ -122,16 +123,18 @@ Astuce : sur GitHub, ouvrez le fichier puis utilisez le bouton « Copy raw file 
      `invoice.paid`, `invoice.payment_failed`
    - Copiez le **secret de signature** `whsec_…`.
 
-## Étape 4 bis : Anthropic, pour le scan d'assiette (5 min)
+## Étape 4 bis : Anthropic, pour le scan d'assiette et le coach (5 min)
 
 1. Créez un compte sur [platform.claude.com](https://platform.claude.com) (c'est la console développeurs d'Anthropic, distincte de claude.ai).
 2. **Billing** : ajoutez un moyen de paiement et quelques crédits (5 $ suffisent pour tester).
 3. **Settings → Limits** : fixez une **limite de dépense mensuelle** (ex. 50 $) pour éviter toute surprise.
-4. **Settings → API Keys → Create Key** : nommez-la `hormyx-scan`, copiez la clé `sk-ant-api…` (elle ne s'affiche qu'une fois).
+4. **Settings → API Keys → Create Key** : nommez-la `hormyx`, copiez la clé `sk-ant-api…` (elle ne s'affiche qu'une fois).
 5. Ajoutez-la dans **Supabase → Edge Functions → Secrets** sous le nom `ANTHROPIC_API_KEY`. Jamais dans Vercel.
-6. Pour le RGPD : l'API n'utilise pas vos données pour entraîner ses modèles par défaut ; signez l'accord de traitement des données (DPA) proposé par Anthropic et complétez la ligne « Scan d'assiette » de la politique de confidentialité.
+6. Pour le RGPD : l'API n'utilise pas vos données pour entraîner ses modèles par défaut ; signez l'accord de traitement des données (DPA) proposé par Anthropic et complétez les lignes « Scan d'assiette » et « Coach IA » de la politique de confidentialité.
 
-Coût indicatif : environ 1 à 2 centimes par scan (modèle Claude Opus 5.5). La limite de 15 scans par jour et par abonnée plafonne la dépense.
+Coût indicatif : environ 1 à 2 centimes par scan et par question au coach (modèle Claude Opus 5.5). Les limites par abonnée (15 scans et 30 questions par jour) plafonnent la dépense.
+
+**Coach IA** : la conversation reste sur le téléphone (aucun stockage serveur). Les situations graves (douleur dans la poitrine, idées suicidaires…) sont repérées par des règles fixes, avant l'IA : la réponse renvoie vers le 15 / 112 ou le 3114, sans appeler l'IA. Faites relire le texte du consentement données de santé pour qu'il mentionne l'envoi d'un résumé au fournisseur d'IA.
 
 ## Étape 5 : les variables (5 min)
 
@@ -183,6 +186,8 @@ Sous un message d'erreur, le site affiche un **code** qui dit quoi régler :
 | Code de connexion jamais reçu | Limite d'envoi Supabase atteinte : branchez un SMTP |
 | « Failed to fetch » ou erreur CORS dans la console | l'adresse ouverte n'est pas dans `ALLOWED_ORIGINS` / `SITE_URL` (attention au `www` et au `/` final) |
 | « Le scan n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
+| « Le coach n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
+| « Le coach est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `coach`) ; ou table manquante : relancez `supabase/setup-complet.sql` |
 | « Le scan est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `scan-plate`) |
 | « la fonction public.touch_updated_at() n'existe pas » dans Supabase | le 1er fichier n'a pas été exécuté : lancez `supabase/setup-complet.sql` en entier |
 | « Enregistrement impossible » sur le bilan de la semaine | la base n'est pas complète : lancez `supabase/setup-complet.sql` en entier |

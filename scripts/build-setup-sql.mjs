@@ -31,6 +31,7 @@ const checks = [
   "to_regprocedure('public.touch_updated_at()') is not null",
   "to_regprocedure('public.is_subscriber(uuid)') is not null",
   "to_regprocedure('public.consume_scan(uuid,date,integer)') is not null",
+  "to_regprocedure('public.consume_coach(uuid,date,integer)') is not null",
 ];
 out += `
 commit;

@@ -149,6 +149,31 @@ do $$ begin
 end $$;
 reset role;
 
+-- Étape 6 : quota du coach (réservé au serveur)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  begin
+    perform public.consume_coach('11111111-1111-1111-1111-111111111111', '2027-01-04', 30);
+    raise exception 'consume_coach appelable depuis le navigateur';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role service_role;
+do $$ begin
+  assert public.consume_coach('11111111-1111-1111-1111-111111111111', '2027-01-04', 2) = 1, 'il doit rester 1 message';
+  assert public.consume_coach('11111111-1111-1111-1111-111111111111', '2027-01-04', 2) = 0, 'il doit rester 0 message';
+  assert public.consume_coach('11111111-1111-1111-1111-111111111111', '2027-01-04', 2) = -1, 'limite du coach dépassée';
+  assert public.consume_coach('11111111-1111-1111-1111-111111111111', '2027-01-05', 2) = 1, 'le compteur du coach ne repart pas le lendemain';
+end $$;
+reset role;
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.coach_usage) = 0, 'coach_usage visible depuis le navigateur';
+end $$;
+reset role;
+
 -- Suppression du compte : tout part en cascade
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 do $$ begin
@@ -159,5 +184,6 @@ do $$ begin
   assert (select count(*) from public.meals) = 0;
   assert (select count(*) from public.scan_usage) = 0;
   assert (select count(*) from public.weekly_checks) = 0;
+  assert (select count(*) from public.coach_usage) = 0;
 end $$;
 select 'RLS OK' as resultat;

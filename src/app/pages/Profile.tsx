@@ -9,6 +9,7 @@ import { callFunction, supabase } from "../../lib/supabase";
 import { THEME_KEY } from "../AppLayout";
 import { useAppData } from "../AppData";
 import { clearLocalAppData } from "../repo";
+import { clearCoachHistory } from "../coach";
 import { Card, ErrorNote, PageHeader, Sheet } from "../ui";
 
 const rowCls = "flex min-h-14 w-full items-center gap-3 px-1 text-left text-[16px] font-semibold";
@@ -31,6 +32,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
         resetOnboarding();
       }
       clearLocalAppData();
+      clearCoachHistory();
       localStorage.removeItem(THEME_KEY);
       navigate("/?compte=supprime", { replace: true });
     } catch (e) {
@@ -131,6 +133,7 @@ export default function Profile() {
   const signOut = async () => {
     if (supabase) await supabase.auth.signOut();
     else setPreviewUnlocked(false);
+    clearCoachHistory();
     navigate("/", { replace: true });
   };
 
