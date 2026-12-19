@@ -196,6 +196,9 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
 
   // 6. Connexion par code à 6 chiffres
   await p.getByPlaceholder('vous@exemple.fr').fill('claire@test.fr');
+  await fetch(MOCK + '/__otpFails');
+  await p.getByRole('button', { name: /Recevoir mon lien/ }).click();
+  await p.getByText(/Code : envoi_email_/).waitFor({ timeout: 5000 }).then(() => ok(true, 'email non envoyé : code de diagnostic affiché'), () => ok(false, 'email non envoyé : code de diagnostic affiché'));
   await p.getByRole('button', { name: /Recevoir mon lien/ }).click();
   await p.getByLabel('Code à 6 chiffres').fill('000000');
   await p.getByRole('button', { name: /Me connecter/ }).click(); await p.waitForTimeout(600);

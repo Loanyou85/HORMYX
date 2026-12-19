@@ -43,6 +43,7 @@ export default function Login() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const redirectTo = `${window.location.origin}/auth/callback`;
 
@@ -50,6 +51,7 @@ export default function Login() {
     if (!supabase || !validEmail) return;
     setBusy(true);
     setError("");
+    setErrorCode("");
     const { error: e } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
     setBusy(false);
     if (e) {
@@ -60,6 +62,10 @@ export default function Login() {
             ? "Un email vient déjà de partir. Patientez une minute avant d'en redemander un."
             : "Envoi impossible pour le moment. Réessayez dans une minute.",
       );
+      // Code technique pour savoir quoi régler (ex. erreur du service d'envoi d'emails).
+      const status = "status" in e ? (e as { status?: number }).status : undefined;
+      const raw = ("code" in e ? (e as { code?: string }).code : undefined) ?? (status ? `http_${status}` : "inconnu");
+      setErrorCode(/sending|smtp|email/i.test(e.message) && status && status >= 500 ? `envoi_email_${raw}` : raw);
       return;
     }
     setStep("code");
@@ -182,6 +188,7 @@ export default function Login() {
         {error && (
           <p className="mt-4 text-[15px] font-semibold text-[#b3261e]" role="alert">
             {error}
+            {errorCode && <span className="mt-1 block text-[14px] font-medium text-muted">Code : {errorCode}</span>}
           </p>
         )}
         <p className="mt-8 text-center text-[15px] text-muted">
