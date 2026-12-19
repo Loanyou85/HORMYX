@@ -1,6 +1,9 @@
 import type Stripe from "npm:stripe@23";
 import { admin, stripe } from "./clients.ts";
-import { customerId, subscriptionToRow, type StripeSubscriptionLike } from "./stripe-sync.ts";
+import { customerId, grantsAccess, subscriptionToRow, type StripeSubscriptionLike } from "./stripe-sync.ts";
+
+/** Marqueur posé sur le client Stripe quand l'abonnée supprime son compte. */
+export const DELETED_FLAG = "hormyx_deleted";
 
 /**
  * Retrouve (ou crée) le compte lié à un client Stripe.
@@ -31,7 +34,7 @@ export async function ensureUserForCustomer(stripeCustomerId: string): Promise<{
 
   await admin.from("customers").upsert({ user_id: userId, stripe_customer_id: stripeCustomerId }, { onConflict: "user_id" });
   if (customer.metadata?.user_id !== userId) {
-    await stripe.customers.update(stripeCustomerId, { metadata: { ...customer.metadata, user_id: userId } });
+    await stripe.customers.update(stripeCustomerId, { metadata: { ...customer.metadata, user_id: userId, [DELETED_FLAG]: "" } });
   }
   return { userId, created, email };
 }
@@ -48,9 +51,17 @@ async function findUserIdByEmail(email: string): Promise<string | undefined> {
   return undefined;
 }
 
-/** Relit l'abonnement chez Stripe (source de vérité) et l'enregistre. */
+/**
+ * Relit l'abonnement chez Stripe (source de vérité) et l'enregistre.
+ * Renvoie null quand le compte a été supprimé et que l'abonnement ne donne plus
+ * accès (les derniers événements Stripe arrivent après la suppression : on les ignore).
+ */
 export async function syncSubscription(subscriptionId: string) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const cid = customerId(sub.customer as StripeSubscriptionLike["customer"]);
+  const customer = (await stripe.customers.retrieve(cid)) as Stripe.Customer | Stripe.DeletedCustomer;
+  const gone = ("deleted" in customer && customer.deleted) || Boolean((customer as Stripe.Customer).metadata?.[DELETED_FLAG]);
+  if (gone && !grantsAccess({ status: sub.status, paused: Boolean(sub.pause_collection) })) return null;
   const { userId, created, email } = await ensureUserForCustomer(customerId(sub.customer as StripeSubscriptionLike["customer"]));
   const row = subscriptionToRow(sub as unknown as StripeSubscriptionLike, userId);
   const { error } = await admin.from("subscriptions").upsert(row, { onConflict: "id" });

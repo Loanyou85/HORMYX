@@ -25,7 +25,9 @@ Deno.serve(async (req) => {
     }
 
     const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-    const { row, userId, created, email } = await syncSubscription(subId);
+    const synced = await syncSubscription(subId);
+    if (!synced) return json(req, { error: "Ce compte a été supprimé" }, 410);
+    const { row, userId, created, email } = synced;
     await admin.from("checkout_consents").update({ user_id: userId }).eq("stripe_session_id", sessionId).is("user_id", null);
 
     // Une seule ouverture de session par paiement

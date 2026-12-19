@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { UserRound, X } from "lucide-react";
 
@@ -22,14 +23,22 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <section className={`rounded-[20px] bg-surface p-5 shadow-soft ${className}`}>{children}</section>;
 }
 
-/** Panneau qui monte du bas de l'écran. */
+/**
+ * Panneau qui monte du bas de l'écran. Rendu dans <body> : sinon l'animation
+ * d'entrée de la page (transform) le ferait passer sous la barre d'onglets.
+ */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2B1A2E]/40 sm:items-center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div
         className="animate-fade-up max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[28px]"
@@ -43,7 +52,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         <div className="mt-3">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

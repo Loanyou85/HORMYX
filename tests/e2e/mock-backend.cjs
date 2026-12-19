@@ -1,7 +1,8 @@
 // Faux Supabase + faux Stripe : imite les réponses utilisées par le front configuré.
 const http = require('http');
 const PORT = 54399, SITE = 'http://localhost:4174';
-const state = { subscriber: false, calls: [], answers: null };
+const state = { subscriber: false, calls: [], answers: null, workouts: [], checkins: [], meals: [], deleted: false };
+let seq = 0;
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = () => Math.floor(Date.now() / 1000);
 const user = { id: 'u-1', aud: 'authenticated', role: 'authenticated', email: 'claire@test.fr', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
@@ -54,7 +55,31 @@ http.createServer((req, res) => {
       case '/rest/v1/plans':
         return rows(state.answers ? [{ ajustements: {} }] : []);
       case '/rest/v1/profiles':
-        return rows([{ prenom: state.answers?.prenom ?? '' }]);
+        return rows([{ prenom: state.answers?.prenom ?? '', created_at: new Date().toISOString() }]);
+      case '/rest/v1/workouts':
+      case '/rest/v1/checkins':
+      case '/rest/v1/meals': {
+        const table = url.pathname.split('/').pop();
+        if (req.method === 'GET') return rows(state[table]);
+        if (req.method === 'POST') {
+          const items = (Array.isArray(json) ? json : [json]).map((r) => ({ id: 'r' + ++seq, ...r }));
+          for (const r of items) {
+            if (table === 'checkins') state.checkins = state.checkins.filter((c) => c.day !== r.day);
+            state[table].push(r);
+          }
+          return send(201);
+        }
+        if (req.method === 'DELETE') {
+          const id = (url.searchParams.get('id') || '').replace(/^eq\./, '');
+          state[table] = state[table].filter((r) => r.id !== id);
+          return send(204);
+        }
+        return send(405, {});
+      }
+      case '/functions/v1/delete-account':
+        if (json.confirm !== 'SUPPRIMER') return send(400, { error: 'Confirmation manquante' });
+        state.deleted = true; state.subscriber = false;
+        return send(200, { deleted: true });
       case '/__state':
         return send(200, state);
       default:

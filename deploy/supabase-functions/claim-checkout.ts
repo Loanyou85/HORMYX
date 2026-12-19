@@ -65,12 +65,20 @@ function subscriptionToRow(sub, userId) {
     canceled_at: iso(sub.canceled_at)
   };
 }
+var ACTIVE_STATUSES = [
+  "active",
+  "trialing"
+];
+function grantsAccess(row) {
+  return ACTIVE_STATUSES.includes(row.status) && !row.paused;
+}
 function canClaimCheckout(session, nowSec) {
   const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
   return session.status === "complete" && paid && nowSec - session.created < 24 * 3600;
 }
 
 // supabase/functions/_shared/accounts.ts
+var DELETED_FLAG = "hormyx_deleted";
 async function ensureUserForCustomer(stripeCustomerId) {
   const { data: existing } = await admin.from("customers").select("user_id").eq("stripe_customer_id", stripeCustomerId).maybeSingle();
   const customer = await stripe.customers.retrieve(stripeCustomerId);
@@ -108,7 +116,8 @@ async function ensureUserForCustomer(stripeCustomerId) {
     await stripe.customers.update(stripeCustomerId, {
       metadata: {
         ...customer.metadata,
-        user_id: userId
+        user_id: userId,
+        [DELETED_FLAG]: ""
       }
     });
   }
@@ -133,6 +142,13 @@ async function findUserIdByEmail(email) {
 }
 async function syncSubscription(subscriptionId) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const cid = customerId(sub.customer);
+  const customer = await stripe.customers.retrieve(cid);
+  const gone = "deleted" in customer && customer.deleted || Boolean(customer.metadata?.[DELETED_FLAG]);
+  if (gone && !grantsAccess({
+    status: sub.status,
+    paused: Boolean(sub.pause_collection)
+  })) return null;
   const { userId, created, email } = await ensureUserForCustomer(customerId(sub.customer));
   const row = subscriptionToRow(sub, userId);
   const { error } = await admin.from("subscriptions").upsert(row, {
@@ -163,7 +179,11 @@ Deno.serve(async (req) => {
       }, 202);
     }
     const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-    const { row, userId, created, email } = await syncSubscription(subId);
+    const synced = await syncSubscription(subId);
+    if (!synced) return json(req, {
+      error: "Ce compte a \xE9t\xE9 supprim\xE9"
+    }, 410);
+    const { row, userId, created, email } = synced;
     await admin.from("checkout_consents").update({
       user_id: userId
     }).eq("stripe_session_id", sessionId).is("user_id", null);

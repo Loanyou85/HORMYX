@@ -16,31 +16,47 @@ Landing → Bilan (24 écrans) → « Votre plan est prêt » (verdict verrouill
 
 ---
 
-## Récapitulatif : quelle variable va où
+## Récapitulatif : toutes les variables, et où les mettre
 
 > ⚠️ **Règle d'or** : tout ce qui commence par `VITE_` est **visible publiquement** dans le site.
-> Ne mettez **jamais** `sk_…`, `whsec_…` ni la clé secrète / service_role de Supabase dans Vercel.
+> Ne mettez **jamais** `sk_…`, `rk_…`, `whsec_…` ni la clé secrète / `service_role` de Supabase dans Vercel.
+> Elles vont **uniquement** dans les Secrets des Edge Functions Supabase.
 
-### Dans Vercel (Settings → Environment Variables)
+### A. Dans Vercel : Settings → Environment Variables (cochez Production, Preview et Development)
 
-| Variable | Valeur | Où la trouver |
-|---|---|---|
-| `VITE_SUPABASE_URL` | `https://xxxx.supabase.co` | Supabase → Project Settings → API → Project URL |
-| `VITE_SUPABASE_ANON_KEY` | clé **publique** (`anon` ou `sb_publishable_…`) | Supabase → Project Settings → API Keys |
-| `VITE_TRIAL_DAYS` | `0` | `0` = pas d'essai gratuit |
-| `VITE_POSTHOG_KEY`, `VITE_META_PIXEL_ID`, `VITE_TIKTOK_PIXEL_ID` | facultatif | vos outils d'analytics |
+| Variable | Obligatoire | Valeur exacte | Où la trouver |
+|---|---|---|---|
+| `VITE_SUPABASE_URL` | **oui** | `https://abcdefgh.supabase.co` (sans `/` à la fin) | Supabase → Project Settings → Data API → Project URL |
+| `VITE_SUPABASE_ANON_KEY` | **oui** | la clé **publique** : `sb_publishable_…` (ou l'ancienne clé `anon`, qui commence par `eyJ…`) | Supabase → Project Settings → API Keys |
+| `VITE_TRIAL_DAYS` | non | `0` (pas d'essai). Mettre la **même** valeur que `STRIPE_TRIAL_DAYS` | à choisir |
+| `VITE_POSTHOG_KEY` | non | `phc_…` | PostHog (région **EU**) → Project Settings → Project API Key |
+| `VITE_POSTHOG_HOST` | non | `https://eu.i.posthog.com` | à laisser tel quel |
+| `VITE_META_PIXEL_ID` | non | uniquement des chiffres, ex. `123456789012345` | Meta Events Manager → votre pixel |
+| `VITE_TIKTOK_PIXEL_ID` | non | ex. `C1A2B3C4D5E6F7G8H9I0` | TikTok Ads Manager → Events → votre pixel |
 
-### Dans Supabase (Edge Functions → Secrets)
+Sans les deux variables obligatoires, le site tourne en **mode aperçu** (paiement simulé).
+Les analytics ne se chargent qu'après accord dans le bandeau cookies ; s'ils sont vides, rien n'est chargé.
 
-| Variable | Valeur | Où la trouver |
-|---|---|---|
-| `STRIPE_SECRET_KEY` | `sk_test_…` | Stripe → Développeurs → Clés API (mode Test) |
-| `STRIPE_PRICE_ID` | `price_…` | Stripe → Catalogue de produits → HORMYX → le prix |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_…` | Stripe → Développeurs → Webhooks → votre endpoint → Secret de signature |
-| `SITE_URL` | `https://hormyx.vercel.app` | l'adresse de votre site, **sans `/` à la fin** |
-| `STRIPE_TRIAL_DAYS` | `0` | facultatif, identique à `VITE_TRIAL_DAYS` |
+### B. Dans Supabase : Edge Functions → Secrets (ou Project Settings → Edge Functions)
 
-`SUPABASE_URL` et la clé service sont fournies automatiquement aux fonctions : ne les ajoutez pas.
+| Variable | Obligatoire | Valeur exacte | Où la trouver |
+|---|---|---|---|
+| `STRIPE_SECRET_KEY` | **oui** | `sk_test_…` pendant les tests, puis `sk_live_…` | Stripe → Développeurs → Clés API → Clé secrète |
+| `STRIPE_PRICE_ID` | **oui** | `price_…` (le prix 12,99 € mensuel, **pas** l'id produit `prod_…`) | Stripe → Catalogue de produits → HORMYX → section Tarifs → ⋯ → Copier l'ID |
+| `STRIPE_WEBHOOK_SECRET` | **oui** | `whsec_…` | Stripe → Développeurs → Webhooks → votre destination → Secret de signature → Afficher |
+| `SITE_URL` | **oui** | l'adresse du site **sans `/` à la fin**, ex. `https://hormyx.vercel.app` puis `https://hormyx.fr` | Vercel → votre projet → Domains |
+| `ALLOWED_ORIGINS` | conseillé | toutes les adresses d'où le site est ouvert, séparées par des virgules, sans espace ni `/` final : `https://hormyx.fr,https://www.hormyx.fr,https://hormyx.vercel.app` | Vercel → Domains. Si absente : seule `SITE_URL` est autorisée |
+| `STRIPE_TRIAL_DAYS` | non | `0` (défaut). Ex. `3` pour 3 jours d'essai, **identique** à `VITE_TRIAL_DAYS` | à choisir |
+| `STRIPE_ALLOW_PROMO` | non | `false` (défaut) ou `true` pour afficher le champ « code promo » dans Stripe | à choisir |
+| `CGV_VERSION` | non | `2026-12` (défaut). Changez-la quand vous modifiez les CGV : la version acceptée est enregistrée à chaque paiement | à choisir |
+| `HEALTH_CONSENT_VERSION` | non | `2026-12` (défaut). Même principe pour le consentement données de santé | à choisir |
+
+**À ne pas ajouter** : `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`.
+Supabase les fournit automatiquement à chaque fonction (et refuse les noms commençant par `SUPABASE_`).
+
+### C. Rien à mettre ailleurs
+
+Pas de variable dans GitHub, ni dans Stripe. Le webhook Stripe pointe simplement vers l'URL de la fonction `stripe-webhook` (étape 4).
 
 ---
 
@@ -59,6 +75,9 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
 2. **SQL Editor → New query** : collez tout le contenu du fichier
    [`supabase/migrations/20261218000000_init.sql`](../supabase/migrations/20261218000000_init.sql), puis **Run**.
    Vous devez voir « Success. No rows returned ».
+   Recommencez avec une **nouvelle requête** pour le second fichier,
+   [`supabase/migrations/20261219000000_app_quotidien.sql`](../supabase/migrations/20261219000000_app_quotidien.sql)
+   (séances, check-ins, repas). Toujours dans cet ordre : d'abord `init`, puis `app_quotidien`.
 3. **Authentication → URL Configuration** :
    - Site URL : votre `SITE_URL`
    - Redirect URLs : ajoutez `https://votre-site/auth/callback`
@@ -68,7 +87,7 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
 5. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs au lancement.
 6. Avant le lancement réel : **Authentication → SMTP Settings**, branchez un service d'envoi (Brevo, Resend…). L'envoi intégré de Supabase est limité à quelques emails par heure, suffisant pour tester.
 
-## Étape 3 : Supabase, les 5 fonctions serveur (15 min)
+## Étape 3 : Supabase, les 6 fonctions serveur (15 min)
 
 Pour chaque fonction ci-dessous : **Edge Functions → Deploy a new function → Via Editor**,
 donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du fichier, puis **Deploy**.
@@ -77,6 +96,7 @@ donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du 
 |---|---|---|
 | `save-plan` | [`deploy/supabase-functions/save-plan.ts`](../deploy/supabase-functions/save-plan.ts) | **activé** |
 | `create-portal-session` | [`deploy/supabase-functions/create-portal-session.ts`](../deploy/supabase-functions/create-portal-session.ts) | **activé** |
+| `delete-account` | [`deploy/supabase-functions/delete-account.ts`](../deploy/supabase-functions/delete-account.ts) | **activé** |
 | `create-checkout-session` | [`deploy/supabase-functions/create-checkout-session.ts`](../deploy/supabase-functions/create-checkout-session.ts) | **désactivé** |
 | `claim-checkout` | [`deploy/supabase-functions/claim-checkout.ts`](../deploy/supabase-functions/claim-checkout.ts) | **désactivé** |
 | `stripe-webhook` | [`deploy/supabase-functions/stripe-webhook.ts`](../deploy/supabase-functions/stripe-webhook.ts) | **désactivé** |
@@ -112,10 +132,13 @@ Sur votre téléphone, avec la carte de test `4242 4242 4242 4242` (date future,
 
 1. Faites le bilan : l'écran « Votre plan est prêt » ne doit plus afficher de bandeau « Aperçu ».
 2. Payez : vous devez revenir sur votre plan, **déjà connectée**.
-3. « Commencer mon programme » → l'espace abonnée s'ouvre.
+3. « Commencer mon programme » → l'écran **Aujourd'hui** s'ouvre.
+   Notez un repas (l'anneau de protéines bouge), faites le check-in dans **Suivi**, lancez une séance de 10 min.
+   Rechargez la page : tout est conservé (c'est enregistré dans Supabase, tables `meals`, `checkins`, `workouts`).
 4. Ouvrez le site en navigation privée → `/app` demande la connexion → recevez le code par email → connectée.
-5. « Gérer mon abonnement » → le portail Stripe s'ouvre. Résiliez « immédiatement » depuis le tableau de bord Stripe → l'accès se bloque.
+5. Profil (icône en haut à droite) → « Gérer mon abonnement » → le portail Stripe s'ouvre. Résiliez « immédiatement » depuis le tableau de bord Stripe → l'accès se bloque.
 6. Stripe → Webhooks → votre endpoint : tous les événements doivent être **en succès** (200).
+7. Avec un second compte de test : Profil → « Supprimer mon compte » → l'abonnement est résilié dans Stripe et l'utilisatrice disparaît de Supabase → Authentication → Users.
 
 ### Si quelque chose bloque
 
@@ -126,6 +149,8 @@ Sur votre téléphone, avec la carte de test `4242 4242 4242 4242` (date future,
 | Retour de paiement bloqué sur « Confirmation en cours » | `claim-checkout` avec Verify JWT activé, ou `SITE_URL` différent de l'adresse du site |
 | Webhooks en erreur 400 dans Stripe | `STRIPE_WEBHOOK_SECRET` incorrect |
 | Code de connexion jamais reçu | Limite d'envoi Supabase atteinte : branchez un SMTP |
+| « Failed to fetch » ou erreur CORS dans la console | l'adresse ouverte n'est pas dans `ALLOWED_ORIGINS` / `SITE_URL` (attention au `www` et au `/` final) |
+| « Enregistrement impossible » sur un repas, une séance ou un check-in | la migration `20261219000000_app_quotidien.sql` n'a pas été exécutée |
 
 Les erreurs détaillées sont visibles dans **Supabase → Edge Functions → la fonction → Logs**.
 

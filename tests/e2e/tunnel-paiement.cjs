@@ -2,7 +2,7 @@
 // Lancer avec : npm run test:e2e (nécessite Playwright : npm i -D playwright && npx playwright install chromium)
 const { chromium, devices } = require('playwright');
 let failed = 0;
-const SITE = 'http://localhost:4174', out = require('os').tmpdir() + '/';
+const MOCK = 'http://localhost:54399', SITE = 'http://localhost:4174', out = require('os').tmpdir() + '/';
 const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); };
 (async () => {
   const b = await chromium.launch();
@@ -38,7 +38,49 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   // 3. Espace abonnée
   await p.getByRole('link', { name: /Commencer mon programme/ }).click();
   await p.waitForURL('**/app'); await p.waitForTimeout(600);
-  ok(await p.getByText('Bonjour Claire').isVisible(), "accès à l'app après paiement");
+  ok(await p.getByText('Bonjour Claire').waitFor({ timeout: 5000 }).then(() => true, () => false), "accès à l'app après paiement");
+
+  // 3b. Assiette : noter un repas, l'anneau se met à jour, suppression
+  await p.getByRole('link', { name: /Noter mon repas/ }).click();
+  await p.getByRole('dialog', { name: 'Noter mon repas' }).waitFor();
+  await p.getByRole('button', { name: /2 œufs/ }).click();
+  await p.getByRole('button', { name: 'Oui, la moitié' }).click();
+  ok(await p.getByLabel('Protéines estimées').inputValue() === '13', 'repère ajouté aux protéines');
+  await p.getByRole('button', { name: /Ajouter ce repas/ }).click();
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  ok(await p.getByText('Encore', { exact: false }).first().isVisible(), 'anneau mis à jour');
+  let st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.meals.length === 1 && st2.meals[0].proteines_g === 13 && st2.meals[0].legumes === 'oui', 'repas enregistré au serveur');
+  await p.getByRole('button', { name: /Supprimer 2 œufs/ }).click(); await p.waitForTimeout(400);
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.meals.length === 0 && await p.getByText('Aucun repas noté').isVisible(), 'repas supprimé');
+
+  // 3c. Check-in
+  await p.getByRole('link', { name: 'Suivi' }).click();
+  for (const l of ['Énergie', 'Sommeil', 'Bouffées de chaleur', 'Humeur', 'Fringales']) await p.getByRole('radio', { name: `${l} : 3 sur 5` }).click();
+  await p.getByRole('button', { name: 'Stress' }).click();
+  await p.getByRole('button', { name: /Enregistrer/ }).click();
+  await p.getByText('Check-in enregistré').waitFor();
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.checkins.length === 1 && st2.checkins[0].declencheurs.includes('stress'), 'check-in enregistré au serveur');
+
+  // 3d. Séance : on la parcourt jusqu'au bout, elle est enregistrée
+  await p.getByRole('link', { name: 'Séances' }).click();
+  await p.getByRole('radio', { name: /10 min/ }).click();
+  await p.getByRole('button', { name: /^Commencer/ }).click();
+  await p.waitForURL('**/app/seance**');
+  await p.getByRole('button', { name: 'Commencer' }).click();
+  for (let i = 0; i < 40 && !(await p.getByText('Séance terminée', { exact: false }).count()); i++) await p.getByRole('button', { name: 'Exercice suivant' }).click();
+  await p.getByRole('button', { name: /Retour à Aujourd'hui/ }).waitFor();
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.workouts.length === 1 && st2.workouts[0].duree_min === 10, 'séance enregistrée au serveur');
+  await p.getByRole('button', { name: /Retour à Aujourd'hui/ }).click();
+  await p.waitForURL(SITE + '/app');
+  const seen = (t) => p.getByText(t).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  ok((await seen('Séance faite')) && (await seen('Check-in fait')), 'Aujourd’hui : séance et check-in cochés');
+
+  // 3e. Profil : portail Stripe
+  await p.getByRole('link', { name: 'Mon profil' }).click();
   await p.getByRole('button', { name: /Gérer mon abonnement/ }).click();
   await p.waitForURL('**/fake-portal'); ok(true, 'portail Stripe ouvert');
 
@@ -47,7 +89,7 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   ok(p.url().endsWith('/app'), 'session conservée après rechargement');
 
   // 5. Déconnexion -> accès bloqué
-  await p.getByRole('button', { name: 'Se déconnecter' }).click(); await p.waitForURL(SITE + '/');
+  await p.goto(SITE + '/app/profil'); await p.getByRole('button', { name: 'Se déconnecter' }).click(); await p.waitForURL(SITE + '/');
   await p.goto(SITE + '/app'); await p.waitForTimeout(1000);
   ok(!p.url().endsWith('/app'), 'app bloquée après déconnexion');
   ok(p.url().endsWith('/connexion'), 'redirigée vers la connexion');
@@ -61,6 +103,18 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   await p.getByLabel('Code à 6 chiffres').fill('123456');
   await p.getByRole('button', { name: /Me connecter/ }).click();
   await p.waitForURL('**/app', { timeout: 8000 }); ok(true, 'bon code : retour direct dans l’app');
+
+  // 7. Suppression du compte
+  await p.goto(SITE + '/app/profil');
+  await p.getByRole('button', { name: 'Supprimer mon compte' }).click();
+  const del = p.getByRole('button', { name: 'Supprimer définitivement' });
+  ok(await del.isDisabled(), 'suppression bloquée sans confirmation');
+  await p.getByLabel('Tapez SUPPRIMER pour confirmer').fill('supprimer');
+  await del.click(); await p.waitForURL('**/?compte=supprime');
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.deleted, 'compte supprimé côté serveur');
+  await p.goto(SITE + '/app'); await p.waitForTimeout(800);
+  ok(p.url().endsWith('/connexion'), 'plus d’accès après suppression');
   console.log('erreurs JS :', JSON.stringify(errors));
   await b.close();
   if (failed || errors.length) process.exit(1);

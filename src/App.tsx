@@ -9,7 +9,15 @@ const PlanGate = lazy(() => import("./pages/PlanGate"));
 const Merci = lazy(() => import("./pages/Merci"));
 const Login = lazy(() => import("./pages/Login"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
-const AppHome = lazy(() => import("./pages/AppHome"));
+const AppDataProvider = lazy(() => import("./app/AppData").then((m) => ({ default: m.AppDataProvider })));
+const AppShell = lazy(() => import("./app/AppLayout").then((m) => ({ default: m.AppShell })));
+const TabLayout = lazy(() => import("./app/AppLayout").then((m) => ({ default: m.TabLayout })));
+const Today = lazy(() => import("./app/pages/Today"));
+const Plate = lazy(() => import("./app/pages/Plate"));
+const Sessions = lazy(() => import("./app/pages/Sessions"));
+const Checkin = lazy(() => import("./app/pages/Checkin"));
+const Profile = lazy(() => import("./app/pages/Profile"));
+const Player = lazy(() => import("./app/pages/Player"));
 const ExerciseSheet = import.meta.env.DEV ? lazy(() => import("./app/dev/ExerciseSheet")) : null;
 const RequireSubscriber = lazy(() => import("./components/RequireSubscriber").then((m) => ({ default: m.RequireSubscriber })));
 const Legal = lazy(() => import("./pages/Legal"));
@@ -41,10 +49,23 @@ export default function App() {
             path="/app"
             element={
               <RequireSubscriber>
-                <AppHome />
+                <AppDataProvider>
+                  <AppShell />
+                </AppDataProvider>
               </RequireSubscriber>
             }
-          />
+          >
+            <Route element={<TabLayout />}>
+              <Route index element={<Today />} />
+              <Route path="assiette" element={<Plate />} />
+              <Route path="seances" element={<Sessions />} />
+              <Route path="suivi" element={<Checkin />} />
+              <Route path="profil" element={<Profile />} />
+            </Route>
+            {/* Lecteur de séance : plein écran, sans barre d'onglets */}
+            <Route path="seance" element={<Player />} />
+            <Route path="*" element={<Navigate to="/app" replace />} />
+          </Route>
           <Route path="/legal/:page" element={<Legal />} />
           {ExerciseSheet && <Route path="/dev/exercices" element={<ExerciseSheet />} />}
           <Route path="/cookies" element={<Navigate to="/legal/cookies" replace />} />

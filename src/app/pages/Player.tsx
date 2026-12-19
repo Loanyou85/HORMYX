@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Check, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { Button } from "../../components/Button";
 import { ProteinRing } from "../../components/ProteinRing";
+import { Loading } from "../../components/Loading";
 import { useAppData } from "../AppData";
 import { Figure } from "../Figure";
 import { InstallPrompt } from "../InstallPrompt";
@@ -66,7 +67,7 @@ const fmt = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export default function Player() {
+function PlayerInner() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const d = useAppData();
@@ -216,13 +217,13 @@ export default function Player() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5">
         <div className={`relative mt-3 rounded-[24px] bg-surface shadow-soft ${step.kind === "rest" ? "opacity-70" : ""}`}>
           <span
-            className={`absolute left-4 top-4 rounded-full px-3 py-1 text-[13px] font-bold ${
-              step.kind === "work" ? "bg-cta text-white" : step.kind === "rest" ? "bg-success/15 text-success" : "bg-peach text-[#8d4a12]"
+            className={`ml-4 mt-4 inline-block rounded-full px-3 py-1 text-[13px] font-bold ${
+              step.kind === "work" ? "bg-cta text-white" : step.kind === "rest" ? "bg-success/15 text-success" : "bg-peach text-[#8d4a12] dark:text-orange"
             }`}
           >
             {KIND_LABEL[step.kind]}
           </span>
-          <Figure exercise={shown} playing={running || !started} className="mx-auto h-[min(34dvh,260px)] w-full" />
+          <Figure exercise={shown} playing={running || !started} className="mx-auto -mt-2 h-[min(32dvh,250px)] w-full" />
         </div>
 
         <div className="mt-4 text-center" aria-live="polite">
@@ -291,4 +292,12 @@ export default function Player() {
       )}
     </div>
   );
+}
+
+/** Attend le chargement des données : le niveau détermine la séance. */
+export default function Player() {
+  const d = useAppData();
+  if (d.loading) return <Loading />;
+  if (!d.plan) return <Navigate to="/app" replace />;
+  return <PlayerInner />;
 }
