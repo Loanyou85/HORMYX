@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { diagnoseUnreachable } from "./unreachable";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -25,8 +26,8 @@ export async function callFunction<T>(name: string, body: Record<string, unknown
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
     const fallback = "Une erreur est survenue. Réessayez dans un instant.";
-    // Fonction injoignable : non déployée sous ce nom, adresse du site non autorisée (CORS) ou réseau.
-    if (error.name === "FunctionsFetchError") throw new FunctionError(fallback, `fonction_injoignable_${name}`);
+    // Fonction injoignable : on cherche la vraie cause (non déployée, Verify JWT, CORS, réseau).
+    if (error.name === "FunctionsFetchError") throw new FunctionError(fallback, await diagnoseUnreachable(url!, name));
     if (error.name === "FunctionsRelayError") throw new FunctionError(fallback, `relais_supabase_${name}`);
     const ctx = (error as { context?: Response }).context;
     const status = ctx?.status ?? 0;
