@@ -80,7 +80,10 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
    [`supabase/migrations/20261219000000_app_quotidien.sql`](../supabase/migrations/20261219000000_app_quotidien.sql)
    (séances, check-ins, repas), puis le troisième,
    [`supabase/migrations/20261220000000_scan.sql`](../supabase/migrations/20261220000000_scan.sql)
-   (limite de 15 scans par jour). Toujours dans l'ordre des dates : `init`, `app_quotidien`, puis `scan`.
+   (limite de 15 scans par jour), puis le quatrième,
+   [`supabase/migrations/20261221000000_suivi.sql`](../supabase/migrations/20261221000000_suivi.sql)
+   (bilan hebdomadaire : tour de taille, poids, force).
+   Toujours dans l'ordre des dates : `init`, `app_quotidien`, `scan`, puis `suivi`.
 3. **Authentication → URL Configuration** :
    - Site URL : votre `SITE_URL`
    - Redirect URLs : ajoutez `https://votre-site/auth/callback`
@@ -154,7 +157,9 @@ Sur votre téléphone, avec la carte de test `4242 4242 4242 4242` (date future,
 5. Profil (icône en haut à droite) → « Gérer mon abonnement » → le portail Stripe s'ouvre. Résiliez « immédiatement » depuis le tableau de bord Stripe → l'accès se bloque.
 6. Stripe → Webhooks → votre endpoint : tous les événements doivent être **en succès** (200).
 7. **Assiette → Scanner mon assiette** : prenez une vraie assiette en photo. Le plat, les protéines et un conseil s'affichent en quelques secondes, modifiables avant d'enregistrer.
-8. Avec un second compte de test : Profil → « Supprimer mon compte » → l'abonnement est résilié dans Stripe et l'utilisatrice disparaît de Supabase → Authentication → Users.
+8. **Suivi** : faites le bilan de la semaine, puis « Créer mon rapport (PDF) » : le rapport s'ouvre et se partage.
+   Profil → « Exporter mes données » télécharge un fichier avec toutes vos données.
+9. Avec un second compte de test : Profil → « Supprimer mon compte » → l'abonnement est résilié dans Stripe et l'utilisatrice disparaît de Supabase → Authentication → Users.
 
 ### Si quelque chose bloque
 
@@ -168,6 +173,7 @@ Sur votre téléphone, avec la carte de test `4242 4242 4242 4242` (date future,
 | « Failed to fetch » ou erreur CORS dans la console | l'adresse ouverte n'est pas dans `ALLOWED_ORIGINS` / `SITE_URL` (attention au `www` et au `/` final) |
 | « Le scan n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
 | « Le scan est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `scan-plate`) |
+| « Enregistrement impossible » sur le bilan de la semaine | la migration `20261221000000_suivi.sql` n'a pas été exécutée |
 | « Enregistrement impossible » sur un repas, une séance ou un check-in | la migration `20261219000000_app_quotidien.sql` n'a pas été exécutée |
 
 Les erreurs détaillées sont visibles dans **Supabase → Edge Functions → la fonction → Logs**.

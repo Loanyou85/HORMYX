@@ -35,6 +35,8 @@
   --hx-blush: #fdeaf3;
   --hx-peach: #fff0e3;
   --hx-line: #f1e4ea;
+  /* Trait des graphiques (validé : contraste ≥ 3:1 sur la surface) */
+  --hx-chart: #d81b7f;
   --hx-gradient: linear-gradient(135deg, #ff8c2e 0%, #ff5a5a 50%, #ee0f8c 100%);
   color-scheme: light;
 }
@@ -47,6 +49,7 @@
   --hx-blush: #3a1f33;
   --hx-peach: #2b1f20;
   --hx-line: #33263a;
+  --hx-chart: #f0549f;
   color-scheme: dark;
 }
 

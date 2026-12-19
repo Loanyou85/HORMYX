@@ -22,7 +22,9 @@ export type EventName =
   | "first_workout"
   | "checkin_done"
   | "day7_active"
-  | "subscription_cancelled";
+  | "subscription_cancelled"
+  | "weekly_check_done"
+  | "report_created";
 
 type Props = Record<string, string | number | boolean>;
 

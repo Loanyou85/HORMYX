@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, CreditCard, FileText, LogOut, Moon, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard, Download, FileText, LogOut, Moon, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { DISCLAIMER } from "../../config";
 import { backendReady, setPreviewUnlocked } from "../../lib/access";
@@ -90,6 +90,22 @@ export default function Profile() {
   useEffect(() => {
     if (supabase) void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
   }, []);
+
+  const exportData = async () => {
+    setNotice("");
+    try {
+      const { exportMyData } = await import("../exportData");
+      const file = await exportMyData();
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Export impossible");
+    }
+  };
 
   const toggleDark = () => {
     const next = !dark;
@@ -191,6 +207,11 @@ export default function Profile() {
             <ChevronRight size={20} className="text-muted" />
           </Link>
         ))}
+        <hr className="border-line" />
+        <button type="button" onClick={exportData} className={rowCls}>
+          <Download size={20} className="text-muted" />
+          <span className="flex-1">Exporter mes données</span>
+        </button>
         <hr className="border-line" />
         <button type="button" onClick={() => setDeleting(true)} className={`${rowCls} text-[#b3261e] dark:text-[#ff8a80]`}>
           <Trash2 size={20} />

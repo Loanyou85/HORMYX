@@ -1,7 +1,7 @@
 // Faux Supabase + faux Stripe : imite les réponses utilisées par le front configuré.
 const http = require('http');
 const PORT = 54399, SITE = 'http://localhost:4174';
-const state = { subscriber: false, calls: [], answers: null, workouts: [], checkins: [], meals: [], deleted: false };
+const state = { subscriber: false, calls: [], answers: null, workouts: [], checkins: [], meals: [], weekly_checks: [], deleted: false };
 let seq = 0;
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = () => Math.floor(Date.now() / 1000);
@@ -58,13 +58,15 @@ http.createServer((req, res) => {
         return rows([{ prenom: state.answers?.prenom ?? '', created_at: new Date().toISOString() }]);
       case '/rest/v1/workouts':
       case '/rest/v1/checkins':
-      case '/rest/v1/meals': {
+      case '/rest/v1/meals':
+      case '/rest/v1/weekly_checks': {
         const table = url.pathname.split('/').pop();
         if (req.method === 'GET') return rows(state[table]);
         if (req.method === 'POST') {
           const items = (Array.isArray(json) ? json : [json]).map((r) => ({ id: 'r' + ++seq, ...r }));
           for (const r of items) {
             if (table === 'checkins') state.checkins = state.checkins.filter((c) => c.day !== r.day);
+            if (table === 'weekly_checks') state.weekly_checks = state.weekly_checks.filter((c) => c.week !== r.week);
             state[table].push(r);
           }
           return send(201);

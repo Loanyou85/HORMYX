@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { loadMyPlan, type MyPlan } from "../lib/access";
 import { track } from "../lib/analytics";
 import { activeDaysThisMonth, workoutsThisWeek } from "./activity";
-import { addDays, daysBetween, isoDay } from "./dates";
-import { repo, type CheckinRow, type MealRow, type WorkoutRow } from "./repo";
+import { addDays, daysBetween, isoDay, weekStart } from "./dates";
+import { repo, type CheckinRow, type MealRow, type WeeklyRow, type WorkoutRow } from "./repo";
 import { tipOfDay } from "./tips";
 import { currentLevel, nextSessionType, type SessionType } from "./workout";
 
@@ -16,6 +16,7 @@ interface AppState {
   workouts: WorkoutRow[];
   checkins: CheckinRow[];
   meals: MealRow[];
+  weekly: WeeklyRow[];
 }
 
 export interface AppData extends AppState {
@@ -24,6 +25,7 @@ export interface AppData extends AppState {
   workoutToday: WorkoutRow | null;
   checkinToday: CheckinRow | null;
   mealsToday: MealRow[];
+  weeklyThisWeek: WeeklyRow | null;
   proteinsToday: number;
   activeDays: number;
   weekWorkouts: number;
@@ -32,6 +34,7 @@ export interface AppData extends AppState {
   saveCheckin: (c: Omit<CheckinRow, "day">) => Promise<void>;
   addMeal: (m: Omit<MealRow, "id" | "eaten_on" | "source"> & { source?: MealRow["source"] }) => Promise<void>;
   deleteMeal: (id: string) => Promise<void>;
+  saveWeekly: (w: Omit<WeeklyRow, "week">) => Promise<void>;
   reload: () => Promise<void>;
 }
 
@@ -59,20 +62,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     workouts: [],
     checkins: [],
     meals: [],
+    weekly: [],
   });
 
   const reload = useCallback(async () => {
     const today = isoDay();
-    const from = addDays(today, -62);
+    // 13 semaines : graphiques sur 12 semaines + semaine en cours
+    const from = addDays(weekStart(today), -7 * 12);
     try {
-      const [plan, startDay, workouts, checkins, meals] = await Promise.all([
+      const [plan, startDay, workouts, checkins, meals, weekly] = await Promise.all([
         loadMyPlan(),
         repo.startDay(),
         repo.workouts(),
         repo.checkins(from),
         repo.meals(from),
+        repo.weekly(from),
       ]);
-      setS({ loading: false, error: "", plan, today, startDay, workouts, checkins, meals });
+      setS({ loading: false, error: "", plan, today, startDay, workouts, checkins, meals, weekly });
     } catch (e) {
       setS((p) => ({ ...p, loading: false, error: e instanceof Error ? e.message : "Chargement impossible" }));
     }
@@ -96,6 +102,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       workoutToday: [...workouts].reverse().find((w) => w.done_on === today) ?? null,
       checkinToday: checkins.find((c) => c.day === today) ?? null,
       mealsToday,
+      weeklyThisWeek: s.weekly.find((w) => w.week === weekStart(today)) ?? null,
       proteinsToday: mealsToday.reduce((sum, m) => sum + m.proteines_g, 0),
       activeDays: activeDaysThisMonth(today, days),
       weekWorkouts: workoutsThisWeek(today, workouts.map((w) => w.done_on)),
@@ -130,6 +137,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     async addMeal({ source = "manuel", ...m }) {
       await repo.addMeal({ ...m, eaten_on: isoDay(), source });
       if (source === "scan") once("hormyx.evt.first_scan", () => track("first_scan"));
+      await reload();
+    },
+    async saveWeekly(w) {
+      await repo.saveWeekly({ ...w, week: weekStart(isoDay()) });
       await reload();
     },
     async deleteMeal(id) {

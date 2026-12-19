@@ -93,10 +93,32 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   await p.getByRole('link', { name: 'Suivi' }).click();
   for (const l of ['Énergie', 'Sommeil', 'Bouffées de chaleur', 'Humeur', 'Fringales']) await p.getByRole('radio', { name: `${l} : 3 sur 5` }).click();
   await p.getByRole('button', { name: 'Stress' }).click();
-  await p.getByRole('button', { name: /Enregistrer/ }).click();
+  await p.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await p.getByText('Check-in enregistré').waitFor();
   st2 = await (await fetch(MOCK + '/__state')).json();
   ok(st2.checkins.length === 1 && st2.checkins[0].declencheurs.includes('stress'), 'check-in enregistré au serveur');
+
+  // 3c-bis. Suivi : bilan hebdo, courbes, observations, rapport PDF
+  ok(await p.getByText('(1 / 7)', { exact: false }).isVisible(), 'observations : seuil d’une semaine annoncé');
+  await p.getByRole('button', { name: 'Faire mon bilan' }).click();
+  await p.getByLabel('Tour de taille (cm)').fill('91,5');
+  await p.getByLabel(/Poids \(kg\)/).fill('73,4');
+  await p.getByLabel(/Test de force/).fill('12');
+  await p.getByRole('button', { name: /Enregistrer mon bilan/ }).click();
+  await p.getByText('Bilan de la semaine fait').waitFor();
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.weekly_checks.length === 1 && st2.weekly_checks[0].tour_taille_cm === 91.5 && st2.weekly_checks[0].poids_kg === 73.4 && st2.weekly_checks[0].force_reps === 12, 'bilan hebdo enregistré (virgule acceptée)');
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(st2.weekly_checks[0].week) && new Date(st2.weekly_checks[0].week + 'T12:00').getDay() === 1, 'bilan rattaché au lundi de la semaine');
+  ok(await p.locator('figure', { hasText: 'Énergie' }).locator('svg').isVisible(), 'courbe énergie affichée');
+  ok(await p.locator('figure', { hasText: 'Tour de taille' }).isVisible(), 'courbe tour de taille affichée');
+  await p.getByRole('radio', { name: '12 sem.' }).click();
+  ok((await p.locator('figure', { hasText: 'Énergie' }).locator('svg desc').textContent()).split(',').length >= 12, '12 semaines affichées');
+  await p.getByRole('button', { name: /Créer mon rapport/ }).click();
+  const dl = p.getByRole('link', { name: /Télécharger/ });
+  await dl.waitFor({ timeout: 10000 });
+  const [download] = await Promise.all([p.waitForEvent('download'), dl.click()]);
+  const pdf = require('fs').readFileSync(await download.path()).subarray(0, 5).toString();
+  ok(pdf === '%PDF-' && /hormyx-suivi-\d{4}-\d{2}-\d{2}\.pdf/.test(download.suggestedFilename()), 'rapport PDF téléchargé');
 
   // 3d. Séance : on la parcourt jusqu'au bout, elle est enregistrée
   await p.getByRole('link', { name: 'Séances' }).click();
@@ -115,6 +137,9 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
 
   // 3e. Profil : portail Stripe
   await p.getByRole('link', { name: 'Mon profil' }).click();
+  const [exp] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exporter mes données' }).click()]);
+  const data = JSON.parse(require('fs').readFileSync(await exp.path(), 'utf8'));
+  ok(data.bilan?.prenom === 'Claire' && data.checkins.length === 1 && data.seances.length === 1 && data.bilans_hebdo.length === 1, 'export des données complet');
   await p.getByRole('button', { name: /Gérer mon abonnement/ }).click();
   await p.waitForURL('**/fake-portal'); ok(true, 'portail Stripe ouvert');
 

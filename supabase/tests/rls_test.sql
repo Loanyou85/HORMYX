@@ -99,6 +99,26 @@ do $$ begin
 end $$;
 reset role;
 
+-- Étape 5 : bilan hebdomadaire
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.weekly_checks (week, tour_taille_cm, poids_kg, force_reps) values ('2027-01-04', 92.5, 74, 11);
+insert into public.weekly_checks (week, tour_taille_cm) values ('2027-01-04', 91)
+  on conflict (user_id, week) do update set tour_taille_cm = excluded.tour_taille_cm;
+do $$ begin
+  assert (select tour_taille_cm from public.weekly_checks where week = '2027-01-04') = 91, 'mise à jour du bilan hebdo impossible';
+  begin
+    insert into public.weekly_checks (week, tour_taille_cm) values ('2027-01-05', 90);
+    raise exception 'semaine hors lundi acceptée';
+  exception when check_violation then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select count(*) from public.weekly_checks) = 0, 'bilan hebdo visible par une autre utilisatrice';
+end $$;
+reset role;
+
 -- Étape 4 : quota de scans (réservé au serveur)
 set role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
@@ -138,5 +158,6 @@ do $$ begin
   assert (select count(*) from public.checkins) = 0;
   assert (select count(*) from public.meals) = 0;
   assert (select count(*) from public.scan_usage) = 0;
+  assert (select count(*) from public.weekly_checks) = 0;
 end $$;
 select 'RLS OK' as resultat;

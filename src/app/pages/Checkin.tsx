@@ -4,6 +4,7 @@ import { Button } from "../../components/Button";
 import { useAppData } from "../AppData";
 import { addDays, parseDay } from "../dates";
 import { TRIGGERS, type CheckinRow, type TriggerId } from "../repo";
+import { DoctorReport, Evolution, Insights, WeeklyCheck } from "../SuiviSections";
 import { Card, ErrorNote, PageHeader, Scale } from "../ui";
 
 type Values = Omit<CheckinRow, "day">;
@@ -120,7 +121,7 @@ function Week() {
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-[13px] text-muted">Plus la couleur est foncée, plus la note est élevée. Graphiques et tendances arrivent bientôt.</p>
+      <p className="mt-3 text-[13px] text-muted">Plus la couleur est foncée, plus la note est élevée.</p>
     </Card>
   );
 }
@@ -150,6 +151,10 @@ export default function Checkin() {
         </Card>
       )}
       <Week />
+      <WeeklyCheck />
+      <Insights />
+      <Evolution />
+      <DoctorReport />
     </div>
   );
 }

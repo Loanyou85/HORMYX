@@ -42,6 +42,13 @@ export interface MealRow {
   source: "manuel" | "scan";
 }
 
+export interface WeeklyRow {
+  week: string; // lundi
+  tour_taille_cm: number;
+  poids_kg: number | null;
+  force_reps: number | null;
+}
+
 export interface Repo {
   startDay(): Promise<string>;
   workouts(): Promise<WorkoutRow[]>;
@@ -51,7 +58,17 @@ export interface Repo {
   meals(fromDay: string): Promise<MealRow[]>;
   addMeal(m: Omit<MealRow, "id">): Promise<void>;
   deleteMeal(id: string): Promise<void>;
+  weekly(fromWeek: string): Promise<WeeklyRow[]>;
+  saveWeekly(w: WeeklyRow): Promise<void>;
 }
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const weeklyRow = (r: WeeklyRow): WeeklyRow => ({
+  week: r.week,
+  tour_taille_cm: Number(r.tour_taille_cm),
+  poids_kg: num(r.poids_kg),
+  force_reps: num(r.force_reps),
+});
 
 /* ---------------- Supabase ---------------- */
 
@@ -88,6 +105,13 @@ const supabaseRepo = (): Repo => {
     async deleteMeal(id) {
       check(await db.from("meals").delete().eq("id", id));
     },
+    async weekly(fromWeek) {
+      const rows = check(await db.from("weekly_checks").select("week, tour_taille_cm, poids_kg, force_reps").gte("week", fromWeek).order("week"));
+      return (rows as WeeklyRow[]).map(weeklyRow);
+    },
+    async saveWeekly(w) {
+      check(await db.from("weekly_checks").upsert(w, { onConflict: "user_id,week" }));
+    },
   };
 };
 
@@ -98,6 +122,7 @@ interface LocalData {
   workouts: WorkoutRow[];
   checkins: CheckinRow[];
   meals: MealRow[];
+  weekly?: WeeklyRow[];
 }
 const KEY = "hormyx.app-data.v1";
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -146,6 +171,14 @@ const localRepo = (): Repo => ({
   async deleteMeal(id) {
     const d = load();
     d.meals = d.meals.filter((m) => m.id !== id);
+    save(d);
+  },
+  async weekly(fromWeek) {
+    return (load().weekly ?? []).filter((w) => w.week >= fromWeek).sort((a, b) => a.week.localeCompare(b.week));
+  },
+  async saveWeekly(w) {
+    const d = load();
+    d.weekly = [...(d.weekly ?? []).filter((x) => x.week !== w.week), w];
     save(d);
   },
 });
