@@ -33,9 +33,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // L'arrière-plan devient inactif (ni clic, ni lecteur d'écran) tant que le panneau est ouvert.
+    const root = document.getElementById("root");
+    root?.setAttribute("inert", "");
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      root?.removeAttribute("inert");
     };
   }, [onClose]);
   return createPortal(

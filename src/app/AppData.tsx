@@ -30,7 +30,7 @@ export interface AppData extends AppState {
   tip: string;
   addWorkout: (w: Omit<WorkoutRow, "id" | "done_on">) => Promise<{ first: boolean }>;
   saveCheckin: (c: Omit<CheckinRow, "day">) => Promise<void>;
-  addMeal: (m: Omit<MealRow, "id" | "eaten_on" | "source">) => Promise<void>;
+  addMeal: (m: Omit<MealRow, "id" | "eaten_on" | "source"> & { source?: MealRow["source"] }) => Promise<void>;
   deleteMeal: (id: string) => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -127,8 +127,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       track("checkin_done");
       await reload();
     },
-    async addMeal(m) {
-      await repo.addMeal({ ...m, eaten_on: isoDay(), source: "manuel" });
+    async addMeal({ source = "manuel", ...m }) {
+      await repo.addMeal({ ...m, eaten_on: isoDay(), source });
+      if (source === "scan") once("hormyx.evt.first_scan", () => track("first_scan"));
       await reload();
     },
     async deleteMeal(id) {

@@ -141,3 +141,12 @@
 @utility animate-float {
   animation: hx-float 6s ease-in-out infinite;
 }
+
+/* Balayage pendant l'analyse d'une photo */
+@keyframes hx-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[hx-scan_1\.6s_ease-in-out_infinite\] { animation: none; }
+}

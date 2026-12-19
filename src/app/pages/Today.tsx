@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Camera, Check, ChevronRight, Dumbbell, HeartPulse, Lightbulb, Sparkles } from "lucide-react";
 import { ProteinRing } from "../../components/ProteinRing";
 import { useAppData } from "../AppData";
 import { frenchDate } from "../dates";
+import { PhotoPicker } from "../PhotoPicker";
 import { PageHeader } from "../ui";
 import { SESSIONS } from "../workout";
 
@@ -35,6 +36,7 @@ function ActionCard({
 
 export default function Today() {
   const d = useAppData();
+  const navigate = useNavigate();
   const plan = d.plan!;
   const target = plan.plan.proteinesJour;
   const left = Math.max(0, target - d.proteinsToday);
@@ -67,12 +69,21 @@ export default function Today() {
       </Link>
 
       <div className="mt-4 space-y-3">
-        <ActionCard
-          to="/app/assiette?ajouter=1"
-          icon={<Camera size={22} />}
-          title="Noter mon repas"
-          subtitle={d.mealsToday.length ? `${d.mealsToday.length} repas noté${d.mealsToday.length > 1 ? "s" : ""}` : "Protéines et légumes"}
-        />
+        <PhotoPicker
+          onPick={(photo) => navigate("/app/assiette", { state: { photo } })}
+          className="flex min-h-[76px] items-center gap-4 rounded-[20px] bg-surface p-4 shadow-soft active:scale-[.99]"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-cta-gradient text-white">
+            <Camera size={22} />
+          </span>
+          <span className="flex-1">
+            <span className="block text-[17px] font-bold leading-tight">Scanner mon repas</span>
+            <span className="block text-[14px] text-muted">
+              {d.mealsToday.length ? `${d.mealsToday.length} repas noté${d.mealsToday.length > 1 ? "s" : ""} aujourd'hui` : "Une photo, et c'est noté"}
+            </span>
+          </span>
+          <ChevronRight size={20} className="text-muted" />
+        </PhotoPicker>
         <ActionCard
           to="/app/seances"
           icon={<Dumbbell size={22} />}

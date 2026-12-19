@@ -29,7 +29,7 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 | 1 | Landing + onboarding complet + révélation du plan (sans compte) | ✅ livré |
 | 2 | Auth Supabase + Stripe abonnement + webhooks + blocage d'accès | ✅ livré (à configurer : voir docs/MISE-EN-LIGNE.md) |
 | 3 | Aujourd'hui + Séances (lecteur minuté, 16 exercices animés, progression) + Check-in + Assiette manuelle + Profil (mode sombre, suppression de compte) | ✅ livré |
-| 4 | Scan d'assiette IA (l'Assiette manuelle est déjà en place) | à faire |
+| 4 | Scan d'assiette IA (Claude, côté serveur) + recherche d'aliments + idées de repas selon l'alimentation + liste de courses | ✅ livré (clé `ANTHROPIC_API_KEY` à ajouter) |
 | 5 | Suivi, insights, rapport PDF | à faire |
 | 6 | Coach IA | à faire |
 | 7 | Rappels, emails, rétention, admin | à faire |

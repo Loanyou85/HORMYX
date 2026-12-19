@@ -99,6 +99,36 @@ do $$ begin
 end $$;
 reset role;
 
+-- Étape 4 : quota de scans (réservé au serveur)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  begin
+    perform public.consume_scan('11111111-1111-1111-1111-111111111111', '2027-01-04', 15);
+    raise exception 'consume_scan appelable depuis le navigateur';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role service_role;
+do $$
+declare i int; ok boolean;
+begin
+  for i in 1..3 loop
+    ok := public.consume_scan('11111111-1111-1111-1111-111111111111', '2027-01-04', 3);
+    assert ok, 'scan refusé sous la limite';
+  end loop;
+  assert not public.consume_scan('11111111-1111-1111-1111-111111111111', '2027-01-04', 3), 'limite de scans dépassée';
+  assert public.consume_scan('11111111-1111-1111-1111-111111111111', '2027-01-05', 3), 'le compteur ne repart pas le lendemain';
+  assert (select count from public.scan_usage where day = '2027-01-04') = 3;
+end $$;
+reset role;
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.scan_usage) = 0, 'scan_usage visible depuis le navigateur';
+end $$;
+reset role;
+
 -- Suppression du compte : tout part en cascade
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 do $$ begin
@@ -107,5 +137,6 @@ do $$ begin
   assert (select count(*) from public.workouts) = 0;
   assert (select count(*) from public.checkins) = 0;
   assert (select count(*) from public.meals) = 0;
+  assert (select count(*) from public.scan_usage) = 0;
 end $$;
 select 'RLS OK' as resultat;

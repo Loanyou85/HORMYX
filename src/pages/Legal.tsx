@@ -33,6 +33,10 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
       ["Responsable du traitement", "[Raison sociale, adresse, contact DPO.]"],
       ["Données collectées", "Prénom, email, réponses au bilan, données d'utilisation de l'app, données de paiement (traitées par Stripe, jamais stockées par HORMYX)."],
       ["Hébergement", "Les données sont hébergées dans l'Union européenne et chiffrées."],
+      [
+        "Scan d'assiette",
+        "Quand vous scannez un repas, la photo est envoyée, réduite et sans votre nom ni email, à Anthropic (fournisseur du modèle d'IA Claude, États-Unis) pour estimer les protéines. Elle n'est pas conservée par HORMYX ; seul le résultat que vous validez est enregistré. Transfert encadré par les clauses contractuelles types de la Commission européenne. [À compléter : durée de rétention côté fournisseur selon le contrat signé.]",
+      ],
       ["Vos droits", "Accès, rectification, effacement, portabilité, opposition. Export et suppression du compte disponibles depuis le profil. Réclamation possible auprès de la CNIL."],
     ],
   },
@@ -42,6 +46,7 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
       ["Quelles données ?", "Situation du cycle, symptômes (bouffées de chaleur, sommeil, énergie, humeur), taille, poids, tour de taille."],
       ["Pourquoi ?", "Uniquement pour personnaliser votre programme (objectif protéines, niveau de séance, priorités) et vous montrer votre évolution."],
       ["Base légale", "Votre consentement explicite (article 9.2.a du RGPD), recueilli par une case dédiée lors du bilan. Vous pouvez le retirer à tout moment."],
+      ["Scan d'assiette", "La photo d'un repas n'est pas une donnée de santé. Pour adapter le conseil, seuls votre repère de protéines par repas et vos préférences alimentaires (végétarienne, sans lactose, sans gluten) accompagnent la photo, sans votre nom ni email."],
       ["Ce que nous ne faisons jamais", "Vendre vos données, les transmettre aux régies publicitaires (Meta, TikTok), les utiliser pour un diagnostic."],
       ["Hébergement et sécurité", "Hébergement dans l'Union européenne, chiffrement en transit et au repos. [Préciser si l'hébergeur est certifié HDS si requis.]"],
       ["Conservation", "[Durée de conservation après résiliation.] Suppression immédiate et définitive à la suppression du compte."],

@@ -41,11 +41,15 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   ok(await p.getByText('Bonjour Claire').waitFor({ timeout: 5000 }).then(() => true, () => false), "accès à l'app après paiement");
 
   // 3b. Assiette : noter un repas, l'anneau se met à jour, suppression
-  await p.getByRole('link', { name: /Noter mon repas/ }).click();
+  ok(await p.getByText('Scanner mon repas').isVisible(), 'Aujourd’hui : raccourci scan');
+  await p.getByRole('link', { name: 'Assiette', exact: true }).click();
+  await p.getByRole('button', { name: /Saisir à la main/ }).click();
   await p.getByRole('dialog', { name: 'Noter mon repas' }).waitFor();
-  await p.getByRole('button', { name: /2 œufs/ }).click();
-  await p.getByRole('button', { name: 'Oui, la moitié' }).click();
-  ok(await p.getByLabel('Protéines estimées').inputValue() === '13', 'repère ajouté aux protéines');
+  const dlg = p.getByRole('dialog', { name: 'Noter mon repas' });
+  await dlg.getByLabel('Rechercher un aliment').fill('oeuf');
+  await dlg.getByRole('button', { name: /^2 œufs/ }).click();
+  await dlg.getByRole('button', { name: 'Oui, la moitié' }).click();
+  ok(await p.getByLabel('Protéines estimées').inputValue() === '13', 'recherche d’aliment ajoutée aux protéines');
   await p.getByRole('button', { name: /Ajouter ce repas/ }).click();
   await p.getByRole('dialog').waitFor({ state: 'detached' });
   ok(await p.getByText('Encore', { exact: false }).first().isVisible(), 'anneau mis à jour');
@@ -54,6 +58,36 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   await p.getByRole('button', { name: /Supprimer 2 œufs/ }).click(); await p.waitForTimeout(400);
   st2 = await (await fetch(MOCK + '/__state')).json();
   ok(st2.meals.length === 0 && await p.getByText('Aucun repas noté').isVisible(), 'repas supprimé');
+
+  // 3b-bis. Scan d'assiette : photo -> résultat modifiable -> repas « scan »
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAU0lEQVR4nO3PQQ3AIADAQEA1whCGhIngcVnSU9DOe/b4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaB9Q40CfIsCIa8AAAAASUVORK5CYII=', 'base64');
+  await p.locator('input[type=file]').first().setInputFiles({ name: 'assiette.png', mimeType: 'image/png', buffer: PNG });
+  await p.getByRole('dialog', { name: 'Votre assiette', exact: true }).waitFor({ timeout: 8000 });
+  ok(await p.getByLabel('Le plat').inputValue() === 'Poulet, riz et brocoli', 'scan : plat pré-rempli');
+  ok(await p.getByLabel('Protéines estimées').inputValue() === '35', 'scan : protéines pré-remplies');
+  ok(await p.getByText('Doublez le brocoli', { exact: false }).isVisible(), 'scan : conseil affiché');
+  await p.getByLabel('Protéines estimées').fill('30');
+  await p.getByRole('button', { name: /Ajouter ce repas/ }).click();
+  await p.getByRole('dialog').waitFor({ state: 'detached' });
+  st2 = await (await fetch(MOCK + '/__state')).json();
+  ok(st2.meals.length === 1 && st2.meals[0].source === 'scan' && st2.meals[0].proteines_g === 30, 'scan : repas corrigé enregistré (source scan)');
+  await p.getByRole('button', { name: /Supprimer Poulet/ }).click(); await p.waitForTimeout(400);
+  // Scan en panne : la saisie à la main reste possible
+  await fetch(MOCK + '/__scanFails');
+  await p.locator('input[type=file]').first().setInputFiles({ name: 'assiette.png', mimeType: 'image/png', buffer: PNG });
+  const fail = p.getByRole('dialog', { name: 'Scan impossible' });
+  await fail.waitFor({ timeout: 8000 });
+  ok(await fail.getByText('momentanément indisponible', { exact: false }).isVisible(), 'scan en panne : message clair');
+  ok(await p.locator('#root').getAttribute('inert') === '', 'arrière-plan inactif sous le panneau');
+  await fail.getByRole('button', { name: /Saisir à la main/ }).click();
+  ok(await p.getByRole('dialog', { name: 'Noter mon repas' }).isVisible(), 'scan en panne : saisie manuelle proposée');
+  await p.getByRole('button', { name: 'Fermer' }).click();
+  // Idées de repas et liste de courses
+  await p.getByRole('tab', { name: 'Dîner' }).click();
+  await p.getByRole('button', { name: /Ajouter « Dahl/ }).click();
+  await p.getByRole('button', { name: /Courses \(1\)/ }).click();
+  ok(await p.getByRole('dialog', { name: 'Liste de courses' }).getByText('Lentilles corail').isVisible(), 'liste de courses remplie');
+  await p.getByRole('button', { name: 'Fermer' }).click();
 
   // 3c. Check-in
   await p.getByRole('link', { name: 'Suivi' }).click();

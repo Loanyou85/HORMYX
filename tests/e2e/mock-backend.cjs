@@ -76,6 +76,13 @@ http.createServer((req, res) => {
         }
         return send(405, {});
       }
+      case '/functions/v1/scan-plate':
+        state.scans = (state.scans || 0) + 1;
+        if (json.mediaType !== 'image/jpeg' || !/^[A-Za-z0-9+/]+=*$/.test(json.image || '')) return send(400, { error: 'Photo illisible' });
+        if (state.scanFails) return send(503, { error: 'Le scan est momentanément indisponible. Notez votre repas à la main.' });
+        return send(200, { result: { est_un_repas: true, plat: 'Poulet, riz et brocoli', proteines_g: 35, legumes: 'peu', conseil: 'Belle assiette ! Doublez le brocoli pour remplir la moitié de l’assiette.' }, repereRepas: 30 });
+      case '/__scanFails':
+        state.scanFails = true; return send(200, {});
       case '/functions/v1/delete-account':
         if (json.confirm !== 'SUPPRIMER') return send(400, { error: 'Confirmation manquante' });
         state.deleted = true; state.subscriber = false;
