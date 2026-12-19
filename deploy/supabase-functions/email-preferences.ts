@@ -74,6 +74,7 @@ var EMAIL_WINDOW = {
   from: 10 * 60,
   to: 20 * 60
 };
+var cleanSecret = (v) => (v ?? "").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
 var b64url = (buf) => {
   let s = "";
   for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
@@ -103,7 +104,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(req, {
     error: "M\xE9thode non autoris\xE9e"
   }, 405);
-  const secret = Deno.env.get("JOBS_SECRET");
+  const secret = cleanSecret(Deno.env.get("JOBS_SECRET"));
   if (!secret) return json(req, {
     error: "Service indisponible"
   }, 503);

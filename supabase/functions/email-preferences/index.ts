@@ -7,13 +7,13 @@
  */
 import { admin } from "../_shared/clients.ts";
 import { json, preflight } from "../_shared/http.ts";
-import { checkUnsubscribeToken } from "../_shared/retention.ts";
+import { checkUnsubscribeToken, cleanSecret } from "../_shared/retention.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== "POST") return json(req, { error: "Méthode non autorisée" }, 405);
-  const secret = Deno.env.get("JOBS_SECRET");
+  const secret = cleanSecret(Deno.env.get("JOBS_SECRET"));
   if (!secret) return json(req, { error: "Service indisponible" }, 503);
 
   const q = new URL(req.url).searchParams;

@@ -421,6 +421,24 @@ export function reminderPush(prenom: string): { title: string; body: string; url
 }
 
 // ---------------------------------------------------------------------------
+// Secret de la tâche planifiée (JOBS_SECRET)
+// ---------------------------------------------------------------------------
+/** Ignore les espaces, retours à la ligne et guillemets collés par erreur autour du secret. */
+export const cleanSecret = (v: string | null | undefined) => (v ?? "").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+
+/** null si l'appel est autorisé, sinon la raison (sans jamais révéler le secret). */
+export function cronAuthProblem(expected: string | null | undefined, received: string | null | undefined): string | null {
+  const a = cleanSecret(expected);
+  const b = cleanSecret(received);
+  if (!a) return "JOBS_SECRET absent des secrets Edge Functions";
+  if (!b) return "en-tête x-cron-secret absent ou vide (coffre : nom du secret différent de hormyx_jobs_secret ?)";
+  if (a.length !== b.length) return `JOBS_SECRET différent du coffre (${b.length} caractères reçus, ${a.length} attendus)`;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0 ? null : `JOBS_SECRET différent du coffre (même longueur, ${a.length} caractères, mais pas la même valeur)`;
+}
+
+// ---------------------------------------------------------------------------
 // Lien de désabonnement signé (HMAC-SHA256), sans connexion nécessaire
 // ---------------------------------------------------------------------------
 const b64url = (buf: ArrayBuffer) => {

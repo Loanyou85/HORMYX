@@ -363,6 +363,17 @@ function reminderPush(prenom) {
     url: "/app/suivi"
   };
 }
+var cleanSecret = (v) => (v ?? "").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+function cronAuthProblem(expected, received) {
+  const a = cleanSecret(expected);
+  const b = cleanSecret(received);
+  if (!a) return "JOBS_SECRET absent des secrets Edge Functions";
+  if (!b) return "en-t\xEAte x-cron-secret absent ou vide (coffre : nom du secret diff\xE9rent de hormyx_jobs_secret ?)";
+  if (a.length !== b.length) return `JOBS_SECRET diff\xE9rent du coffre (${b.length} caract\xE8res re\xE7us, ${a.length} attendus)`;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0 ? null : `JOBS_SECRET diff\xE9rent du coffre (m\xEAme longueur, ${a.length} caract\xE8res, mais pas la m\xEAme valeur)`;
+}
 var b64url = (buf) => {
   let s = "";
   for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
@@ -581,10 +592,11 @@ async function emailOf(userId) {
   return data.user?.email ?? null;
 }
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("JOBS_SECRET");
-  if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("Acc\xE8s refus\xE9", {
+  const problem = cronAuthProblem(Deno.env.get("JOBS_SECRET"), req.headers.get("x-cron-secret"));
+  if (problem) return new Response(`Acc\xE8s refus\xE9 : ${problem}`, {
     status: 401
   });
+  const secret = cleanSecret(Deno.env.get("JOBS_SECRET"));
   const site = (Deno.env.get("SITE_URL") ?? "https://hormyx.io").replace(/\/+$/, "");
   const functionsBase = `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "")}/functions/v1`;
   const vapid = {
@@ -698,7 +710,7 @@ Deno.serve(async (req) => {
           if (emailsLeft <= 0) break;
           try {
             if (!await claim(p.id, kind, ref, "email")) continue;
-            const token = await unsubscribeToken(Deno.env.get("JOBS_SECRET"), p.id);
+            const token = await unsubscribeToken(secret, p.id);
             const q = `u=${encodeURIComponent(p.id)}&t=${token}`;
             const extra = await extraData(p.id, kind, today);
             const mail = renderEmail(kind, {

@@ -7,6 +7,8 @@
  */
 import { admin } from "../_shared/clients.ts";
 import {
+  cleanSecret,
+  cronAuthProblem,
   lifecycleDue,
   mondayOfDay,
   parisClock,
@@ -67,8 +69,9 @@ async function emailOf(userId: string): Promise<string | null> {
 }
 
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("JOBS_SECRET");
-  if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("Accès refusé", { status: 401 });
+  const problem = cronAuthProblem(Deno.env.get("JOBS_SECRET"), req.headers.get("x-cron-secret"));
+  if (problem) return new Response(`Accès refusé : ${problem}`, { status: 401 });
+  const secret = cleanSecret(Deno.env.get("JOBS_SECRET"));
 
   const site = (Deno.env.get("SITE_URL") ?? "https://hormyx.io").replace(/\/+$/, "");
   const functionsBase = `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "")}/functions/v1`;
@@ -180,7 +183,7 @@ Deno.serve(async (req) => {
           if (emailsLeft <= 0) break;
           try {
             if (!(await claim(p.id, kind, ref, "email"))) continue;
-            const token = await unsubscribeToken(Deno.env.get("JOBS_SECRET")!, p.id);
+            const token = await unsubscribeToken(secret, p.id);
             const q = `u=${encodeURIComponent(p.id)}&t=${token}`;
             const extra = await extraData(p.id, kind, today);
             const mail = renderEmail(kind, { prenom: p.prenom ?? "", site, unsubscribeUrl: `${site}/desabonnement?${q}`, ...extra });

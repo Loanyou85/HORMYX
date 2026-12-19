@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanSecret,
+  cronAuthProblem,
   badges,
   checkUnsubscribeToken,
   focusDuMois,
@@ -183,5 +185,20 @@ describe("parisClock", () => {
   it("heure de Paris (hiver UTC+1, été UTC+2)", () => {
     expect(parisClock(new Date("2027-01-10T17:30:00Z"))).toEqual({ day: "2027-01-10", minutes: 18 * 60 + 30, weekday: 6 });
     expect(parisClock(new Date("2027-07-01T22:30:00Z"))).toEqual({ day: "2027-07-02", minutes: 30, weekday: 4 });
+  });
+});
+
+describe("secret de la tâche planifiée", () => {
+  it("accepte le même secret, même entouré d'espaces ou de guillemets", () => {
+    expect(cronAuthProblem("abc123", "abc123")).toBeNull();
+    expect(cronAuthProblem(' "abc123"\n', "abc123")).toBeNull();
+    expect(cleanSecret("'x'")).toBe("x");
+  });
+  it("explique le refus sans révéler le secret", () => {
+    expect(cronAuthProblem("", "abc")).toMatch(/absent des secrets/);
+    expect(cronAuthProblem("abc", null)).toMatch(/en-tête x-cron-secret absent/);
+    expect(cronAuthProblem("abcdef", "abc")).toMatch(/3 caractères reçus, 6 attendus/);
+    expect(cronAuthProblem("abcdef", "abcdeg")).toMatch(/même longueur/);
+    expect(cronAuthProblem("abcdef", "abcdeg")).not.toMatch(/abc/);
   });
 });
