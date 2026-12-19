@@ -12,20 +12,41 @@ export const supabase: SupabaseClient | null = backendReady
     })
   : null;
 
-/** Appelle une Edge Function et renvoie sa réponse JSON (ou lève l'erreur lisible). */
+/** Erreur d'appel à une fonction serveur, avec un code court qui dit quoi régler. */
+export class FunctionError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+  }
+}
+
+/** Appelle une Edge Function et renvoie sa réponse JSON (ou lève une FunctionError lisible). */
 export async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  if (!supabase) throw new Error("Service indisponible");
+  if (!supabase) throw new FunctionError("Service indisponible", "site_non_configure");
   const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
-    let message = "Une erreur est survenue. Réessayez dans un instant.";
+    const fallback = "Une erreur est survenue. Réessayez dans un instant.";
+    // Fonction injoignable : non déployée sous ce nom, adresse du site non autorisée (CORS) ou réseau.
+    if (error.name === "FunctionsFetchError") throw new FunctionError(fallback, `fonction_injoignable_${name}`);
+    if (error.name === "FunctionsRelayError") throw new FunctionError(fallback, `relais_supabase_${name}`);
     const ctx = (error as { context?: Response }).context;
+    const status = ctx?.status ?? 0;
+    let j: { error?: string; code?: string | number; message?: string } | null = null;
     try {
-      const j = ctx ? await ctx.json() : null;
-      if (j?.error) message = j.error;
+      j = ctx ? await ctx.json() : null;
     } catch {
       /* corps non JSON */
     }
-    throw new Error(message);
+    const code =
+      typeof j?.code === "string" && j.error
+        ? j.code
+        : status === 404
+          ? `fonction_introuvable_${name}`
+          : status === 401
+            ? `acces_refuse_${name}`
+            : j?.code === "BOOT_ERROR" || status === 503
+              ? `demarrage_impossible_${name}`
+              : `http_${status}_${name}`;
+    throw new FunctionError(j?.error ?? fallback, code);
   }
   return data as T;
 }

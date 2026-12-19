@@ -5,7 +5,7 @@
  * Si l'utilisatrice est connectée (réabonnement), son client Stripe est réutilisé.
  */
 import { admin, getUser, stripe } from "../_shared/clients.ts";
-import { env, json, preflight } from "../_shared/http.ts";
+import { diagnose, env, json, preflight } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
 
     return json(req, { url: session.url });
   } catch (e) {
-    console.error("create-checkout-session", e);
-    return json(req, { error: "Paiement momentanément indisponible" }, 500);
+    console.error("create-checkout-session", diagnose(e), e);
+    return json(req, { error: "Paiement momentanément indisponible", code: diagnose(e) }, 500);
   }
 });

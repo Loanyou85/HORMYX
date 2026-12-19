@@ -9,7 +9,7 @@
  */
 import { syncSubscription } from "../_shared/accounts.ts";
 import { admin, stripe } from "../_shared/clients.ts";
-import { json, preflight } from "../_shared/http.ts";
+import { diagnose, json, preflight } from "../_shared/http.ts";
 import { canClaimCheckout } from "../_shared/stripe-sync.ts";
 
 Deno.serve(async (req) => {
@@ -46,8 +46,8 @@ Deno.serve(async (req) => {
       currency: (session.currency ?? "eur").toUpperCase(),
     });
   } catch (e) {
-    console.error("claim-checkout", e);
-    return json(req, { error: "Vérification du paiement impossible" }, 500);
+    console.error("claim-checkout", diagnose(e), e);
+    return json(req, { error: "Vérification du paiement impossible", code: diagnose(e) }, 500);
   }
 });
 

@@ -4,7 +4,7 @@
  * Corps : { answers?, adjustments? }. Sans answers, recalcule avec le bilan enregistré.
  */
 import { admin, getUser } from "../_shared/clients.ts";
-import { json, preflight } from "../_shared/http.ts";
+import { diagnose, json, preflight } from "../_shared/http.ts";
 import { computePlan } from "../_shared/plan.ts";
 import { validateAdjustments, validateAnswers, ValidationError } from "../_shared/validate.ts";
 
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     return json(req, { plan, firstSave: !previous });
   } catch (e) {
     if (e instanceof ValidationError) return json(req, { error: e.message }, 400);
-    console.error("save-plan", e);
-    return json(req, { error: "Enregistrement impossible" }, 500);
+    console.error("save-plan", diagnose(e), e);
+    return json(req, { error: "Enregistrement impossible", code: diagnose(e) }, 500);
   }
 });

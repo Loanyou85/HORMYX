@@ -2,8 +2,17 @@ import Stripe from "npm:stripe@23";
 import { createClient, type SupabaseClient, type User } from "npm:@supabase/supabase-js@2";
 import { env } from "./http.ts";
 
-export const stripe = new Stripe(env("STRIPE_SECRET_KEY"), {
-  httpClient: Stripe.createFetchHttpClient(),
+let stripeClient: Stripe | null = null;
+/**
+ * Client Stripe créé à la première utilisation : si STRIPE_SECRET_KEY manque,
+ * l'erreur est attrapée par la fonction (code « secret_manquant_STRIPE_SECRET_KEY »)
+ * au lieu de faire planter la fonction au démarrage sans explication.
+ */
+export const stripe = new Proxy({} as Stripe, {
+  get(_target, prop) {
+    stripeClient ??= new Stripe(env("STRIPE_SECRET_KEY"), { httpClient: Stripe.createFetchHttpClient() });
+    return Reflect.get(stripeClient, prop);
+  },
 });
 
 /** Client service_role : contourne la RLS. Uniquement côté serveur. */

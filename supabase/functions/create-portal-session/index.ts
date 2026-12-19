@@ -1,6 +1,6 @@
 /** Stripe Customer Portal : gérer le paiement, résilier. */
 import { admin, getUser, stripe } from "../_shared/clients.ts";
-import { env, json, preflight } from "../_shared/http.ts";
+import { diagnose, env, json, preflight } from "../_shared/http.ts";
 
 Deno.serve(async (req) => {
   const pre = preflight(req);
@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
     });
     return json(req, { url: portal.url });
   } catch (e) {
-    console.error("create-portal-session", e);
-    return json(req, { error: "Portail indisponible" }, 500);
+    console.error("create-portal-session", diagnose(e), e);
+    return json(req, { error: "Portail indisponible", code: diagnose(e) }, 500);
   }
 });

@@ -8,7 +8,7 @@
  */
 import { DELETED_FLAG } from "../_shared/accounts.ts";
 import { admin, getUser, stripe } from "../_shared/clients.ts";
-import { json, preflight } from "../_shared/http.ts";
+import { diagnose, json, preflight } from "../_shared/http.ts";
 
 const CANCELABLE = new Set(["active", "trialing", "past_due", "unpaid", "incomplete", "paused"]);
 
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     if (error) throw error;
     return json(req, { deleted: true });
   } catch (e) {
-    console.error("delete-account", e);
-    return json(req, { error: "Suppression impossible pour le moment. Réessayez ou contactez-nous." }, 500);
+    console.error("delete-account", diagnose(e), e);
+    return json(req, { error: "Suppression impossible pour le moment. Réessayez ou contactez-nous.", code: diagnose(e) }, 500);
   }
 });

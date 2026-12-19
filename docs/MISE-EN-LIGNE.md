@@ -163,6 +163,19 @@ Sur votre téléphone, avec la carte de test `4242 4242 4242 4242` (date future,
 
 ### Si quelque chose bloque
 
+Sous un message d'erreur, le site affiche un **code** qui dit quoi régler :
+
+| Code affiché | Ce qu'il faut faire |
+|---|---|
+| `secret_manquant_STRIPE_SECRET_KEY` (ou `_STRIPE_PRICE_ID`, `_SITE_URL`…) | Ce secret manque dans Supabase → Edge Functions → Secrets. Ajoutez-le (nom exact, en majuscules) |
+| `stripe_cle_invalide` | `STRIPE_SECRET_KEY` est fausse ou incomplète : recopiez la clé secrète `sk_test_…` en entier |
+| `stripe_prix_introuvable` | `STRIPE_PRICE_ID` est faux, ou c'est un prix du mode réel alors que la clé est en mode test (ou l'inverse). Il doit commencer par `price_` |
+| `fonction_injoignable_create-checkout-session` | La fonction n'est pas déployée sous ce nom exact, **ou** l'adresse du site n'est pas dans `SITE_URL` / `ALLOWED_ORIGINS` |
+| `fonction_introuvable_…` | Aucune fonction ne porte ce nom : vérifiez l'orthographe exacte dans Supabase → Edge Functions |
+| `acces_refuse_…` | « Verify JWT » est activé sur une fonction qui doit l'avoir **désactivé** (create-checkout-session, claim-checkout, stripe-webhook) |
+| `demarrage_impossible_…` | La fonction plante au démarrage : redéployez-la avec le fichier à jour du dossier `deploy/supabase-functions/` |
+
+
 | Symptôme | Cause probable |
 |---|---|
 | Bandeau « Aperçu » toujours visible | Variables Vercel absentes, ou pas de **Redeploy** |

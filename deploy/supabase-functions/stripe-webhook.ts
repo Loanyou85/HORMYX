@@ -8,7 +8,22 @@ import Stripe from "npm:stripe@23";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 // supabase/functions/_shared/http.ts
-var allowed = (Deno.env.get("ALLOWED_ORIGINS") ?? Deno.env.get("SITE_URL") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+var withWww = (o) => {
+  try {
+    const u = new URL(o);
+    const host = u.host.startsWith("www.") ? u.host.slice(4) : `www.${u.host}`;
+    return [
+      u.origin,
+      `${u.protocol}//${host}`
+    ];
+  } catch {
+    return [];
+  }
+};
+var allowed = [
+  Deno.env.get("ALLOWED_ORIGINS") ?? "",
+  Deno.env.get("SITE_URL") ?? ""
+].join(",").split(",").map((s) => s.trim()).filter(Boolean).flatMap(withWww);
 function env(name) {
   const v = Deno.env.get(name);
   if (!v) throw new Error(`Variable d'environnement manquante : ${name}`);
@@ -16,8 +31,14 @@ function env(name) {
 }
 
 // supabase/functions/_shared/clients.ts
-var stripe = new Stripe(env("STRIPE_SECRET_KEY"), {
-  httpClient: Stripe.createFetchHttpClient()
+var stripeClient = null;
+var stripe = new Proxy({}, {
+  get(_target, prop) {
+    stripeClient ??= new Stripe(env("STRIPE_SECRET_KEY"), {
+      httpClient: Stripe.createFetchHttpClient()
+    });
+    return Reflect.get(stripeClient, prop);
+  }
 });
 var serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? env("SUPABASE_SECRET_KEY");
 var admin = createClient(env("SUPABASE_URL"), serviceKey, {

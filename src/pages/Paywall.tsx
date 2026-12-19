@@ -9,7 +9,7 @@ import { PreviewNotice } from "../components/PreviewNotice";
 import { DISCLAIMER, PRICE } from "../config";
 import { track } from "../lib/analytics";
 import { backendReady, setPreviewUnlocked, type MyPlan } from "../lib/access";
-import { callFunction } from "../lib/supabase";
+import { callFunction, FunctionError } from "../lib/supabase";
 import type { Answers } from "../lib/plan";
 
 const TRIAL_DAYS = Number(import.meta.env.VITE_TRIAL_DAYS ?? 0);
@@ -110,6 +110,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
   const [needConsent, setNeedConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const consentRef = useRef<HTMLLabelElement>(null);
   const payRef = useRef<HTMLElement>(null);
   const [payVisible, setPayVisible] = useState(false);
@@ -135,6 +136,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
       return;
     }
     setError("");
+    setErrorCode("");
     track("checkout_start");
     if (!backendReady) {
       // Mode aperçu : pas de Stripe configuré, on simule le paiement pour tester le tunnel.
@@ -150,6 +152,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
       else if (res.url) window.location.assign(res.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Paiement momentanément indisponible");
+      setErrorCode(e instanceof FunctionError ? e.code : "");
       setLoading(false);
     }
   };
@@ -256,6 +259,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
           {error && (
             <p className="mt-3 text-center text-[15px] font-semibold text-[#b3261e]" role="alert">
               {error}
+              {errorCode && <span className="mt-1 block text-[13px] font-medium text-muted">Code : {errorCode}</span>}
             </p>
           )}
           {!backendReady && (
