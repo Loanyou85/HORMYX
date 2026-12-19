@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import Landing from "./pages/Landing";
 import { CookieBanner } from "./components/CookieBanner";
 
@@ -77,6 +78,7 @@ export default function App() {
         </Routes>
       </Suspense>
       <CookieBanner />
+      <Analytics />
     </BrowserRouter>
   );
 }
