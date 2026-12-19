@@ -3,7 +3,8 @@ import { loadMyPlan, type MyPlan } from "../lib/access";
 import { track } from "../lib/analytics";
 import { activeDaysThisMonth, workoutsThisWeek } from "./activity";
 import { addDays, daysBetween, isoDay, weekStart } from "./dates";
-import { repo, type CheckinRow, type MealRow, type WeeklyRow, type WorkoutRow } from "./repo";
+import { repo, type CheckinRow, type MealRow, type Totals, type WeeklyRow, type WorkoutRow } from "./repo";
+import { badges as computeBadges, focusDuMois, weekdayOf, weekRecap, type Badge, type Focus, type WeekRecap } from "../../supabase/functions/_shared/retention";
 import { tipOfDay } from "./tips";
 import { currentLevel, nextSessionType, type SessionType } from "./workout";
 
@@ -17,6 +18,8 @@ interface AppState {
   checkins: CheckinRow[];
   meals: MealRow[];
   weekly: WeeklyRow[];
+  totals: Totals | null;
+  seenBadges: string[];
 }
 
 export interface AppData extends AppState {
@@ -30,6 +33,13 @@ export interface AppData extends AppState {
   activeDays: number;
   weekWorkouts: number;
   tip: string;
+  badges: Badge[];
+  /** Dernier badge obtenu et pas encore vu dans Suivi. */
+  newBadge: Badge | null;
+  markBadgesSeen: () => void;
+  focus: Focus;
+  /** Dimanche : la semaine en cours ; lundi : la semaine passée. Sinon null. */
+  recap: { titre: string; data: WeekRecap } | null;
   addWorkout: (w: Omit<WorkoutRow, "id" | "done_on">) => Promise<{ first: boolean }>;
   saveCheckin: (c: Omit<CheckinRow, "day">) => Promise<void>;
   addMeal: (m: Omit<MealRow, "id" | "eaten_on" | "source"> & { source?: MealRow["source"] }) => Promise<void>;
@@ -45,6 +55,16 @@ export function useAppData(): AppData {
   if (!v) throw new Error("useAppData hors de AppDataProvider");
   return v;
 }
+
+const SEEN_KEY = "hormyx.badges-vus";
+const readSeen = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
 
 const once = (key: string, fn: () => void) => {
   if (localStorage.getItem(key)) return;
@@ -63,6 +83,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     checkins: [],
     meals: [],
     weekly: [],
+    totals: null,
+    seenBadges: readSeen(),
   });
 
   const reload = useCallback(async () => {
@@ -70,15 +92,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // 13 semaines : graphiques sur 12 semaines + semaine en cours
     const from = addDays(weekStart(today), -7 * 12);
     try {
-      const [plan, startDay, workouts, checkins, meals, weekly] = await Promise.all([
+      const [plan, startDay, workouts, checkins, meals, weekly, totals] = await Promise.all([
         loadMyPlan(),
         repo.startDay(),
         repo.workouts(),
         repo.checkins(from),
         repo.meals(from),
         repo.weekly(from),
+        repo.totals().catch(() => null), // badges seulement : jamais bloquant
       ]);
-      setS({ loading: false, error: "", plan, today, startDay, workouts, checkins, meals, weekly });
+      setS((p) => ({ ...p, loading: false, error: "", plan, today, startDay, workouts, checkins, meals, weekly, totals }));
     } catch (e) {
       setS((p) => ({ ...p, loading: false, error: e instanceof Error ? e.message : "Chargement impossible" }));
     }
@@ -96,7 +119,46 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const { today, startDay, workouts, checkins, meals, plan } = s;
     const mealsToday = meals.filter((m) => m.eaten_on === today);
     const days = [...workouts.map((w) => w.done_on), ...checkins.map((c) => c.day), ...meals.map((m) => m.eaten_on)];
+    const activeDays = activeDaysThisMonth(today, days);
+
+    const sortedWeekly = [...s.weekly].sort((a, b) => a.week.localeCompare(b.week));
+    const lastTour = sortedWeekly.at(-1)?.tour_taille_cm ?? null;
+    const firstTour = s.totals?.premierTour ?? sortedWeekly[0]?.tour_taille_cm ?? null;
+    const badges = computeBadges({
+      seances: workouts.length,
+      checkins: Math.max(s.totals?.checkins ?? 0, checkins.length),
+      scans: Math.max(s.totals?.scans ?? 0, meals.filter((m) => m.source === "scan").length),
+      tourDepuisDebut: firstTour !== null && lastTour !== null ? Math.round((lastTour - firstTour) * 10) / 10 : null,
+      joursActifsMois: activeDays,
+    });
+    const newBadge = [...badges].reverse().find((b) => b.obtenu && !s.seenBadges.includes(b.id)) ?? null;
+
+    const wd = weekdayOf(today);
+    let recap: AppData["recap"] = null;
+    if (plan && (wd === 6 || wd === 0)) {
+      const monday = wd === 6 ? weekStart(today) : addDays(weekStart(today), -7);
+      // Pas de bilan d'une semaine où l'abonnement n'avait pas commencé
+      if (addDays(monday, 6) >= startDay) {
+        recap = {
+          titre: wd === 6 ? "Votre semaine" : "Votre semaine passée",
+          data: weekRecap({
+            weekStart: monday,
+            checkins,
+            workouts,
+            meals,
+            weekly: s.weekly,
+            plan: { proteines_jour: plan.plan.proteinesJour, seances_semaine: plan.plan.seancesSemaine },
+            alimentation: plan.answers.alimentation,
+          }),
+        };
+      }
+    }
+
     return {
+      badges,
+      newBadge,
+      focus: focusDuMois(today),
+      recap,
       level: plan ? currentLevel(plan.plan.niveau, startDay, today, plan.plan.seancesSemaine, workouts) : 1,
       nextType: nextSessionType(workouts),
       workoutToday: [...workouts].reverse().find((w) => w.done_on === today) ?? null,
@@ -104,7 +166,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       mealsToday,
       weeklyThisWeek: s.weekly.find((w) => w.week === weekStart(today)) ?? null,
       proteinsToday: mealsToday.reduce((sum, m) => sum + m.proteines_g, 0),
-      activeDays: activeDaysThisMonth(today, days),
+      activeDays,
       weekWorkouts: workoutsThisWeek(today, workouts.map((w) => w.done_on)),
       tip: plan ? tipOfDay(plan.plan.profil.id, startDay, today) : "",
       days,
@@ -122,6 +184,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     ...s,
     ...derived,
     reload,
+    markBadgesSeen() {
+      const earned = derived.badges.filter((b) => b.obtenu).map((b) => b.id);
+      if (earned.every((id) => s.seenBadges.includes(id))) return;
+      const next = [...new Set([...s.seenBadges, ...earned])];
+      localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+      setS((p) => ({ ...p, seenBadges: next }));
+    },
     async addWorkout(w) {
       const first = s.workouts.length === 0;
       await repo.addWorkout({ ...w, done_on: isoDay() });

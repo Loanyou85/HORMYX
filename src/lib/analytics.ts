@@ -26,7 +26,8 @@ export type EventName =
   | "weekly_check_done"
   | "report_created"
   | "coach_open"
-  | "coach_message";
+  | "coach_message"
+  | "subscription_paused";
 
 type Props = Record<string, string | number | boolean>;
 
@@ -129,8 +130,34 @@ const TIKTOK_STANDARD: Partial<Record<string, string>> = {
 /** Seuls ces événements partent vers les régies publicitaires (pas de détail d'onboarding). */
 const AD_EVENTS = new Set(["landing_view", "onboarding_start", "onboarding_complete", "plan_view", "account_created", "paywall_view", "checkout_start", "purchase"]);
 
+/**
+ * Compteurs d'audience anonymes pour la page admin (visites, entonnoir) : un simple +1 par jour,
+ * sans cookie ni identifiant, une fois par visite et par étape. L'achat, la pause et la
+ * résiliation sont comptés par le serveur.
+ */
+const FUNNEL = new Set(["landing_view", "onboarding_start", "onboarding_complete", "plan_view", "paywall_view", "checkout_start"]);
+
+function bumpFunnel(event: string) {
+  if (!FUNNEL.has(event) || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) return;
+  const key = `hormyx.compte.${event}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    return;
+  }
+  // Appel REST direct : n'embarque pas le client Supabase dans la page d'accueil.
+  void fetch(`${env.VITE_SUPABASE_URL}/rest/v1/rpc/bump_funnel`, {
+    method: "POST",
+    headers: { apikey: env.VITE_SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_event: event }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 export function track(event: EventName, props: Props = {}) {
   if (import.meta.env.DEV) console.debug("[track]", event, props);
+  bumpFunnel(event);
   const c = getConsent();
   if (c?.mesure && posthog) posthog.capture(event, props);
   if (c?.publicite && AD_EVENTS.has(event)) {

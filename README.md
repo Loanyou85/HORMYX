@@ -32,7 +32,7 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 | 4 | Scan d'assiette IA (Claude, côté serveur) + recherche d'aliments + idées de repas selon l'alimentation + liste de courses | ✅ livré (clé `ANTHROPIC_API_KEY` à ajouter) |
 | 5 | Suivi : bilan hebdo (tour de taille, poids, force), courbes 4/12 semaines, observations automatiques, rapport médecin PDF, export des données | ✅ livré |
 | 6 | Coach IA (bouton flottant, réponses courtes basées sur le profil et le suivi, garde-fous, renvoi 15 / 112 / 3114, 30 questions par jour, conversation gardée sur le téléphone) | ✅ livré (fonction `coach` + table `coach_usage` à ajouter) |
-| 7 | Rappels, emails, rétention, admin | à faire |
+| 7 | Rappel quotidien (notification ou email), emails J+1 / J+3 / J+7 / relance / bilan du dimanche, focus du mois, badges, « Avant de partir » (pause 1 mois), page admin (entonnoir, abonnées, MRR) | ✅ livré (étape 7 de docs/MISE-EN-LIGNE.md à faire) |
 
 ## Parcours
 

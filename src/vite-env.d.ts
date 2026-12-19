@@ -12,4 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_TRIAL_DAYS?: string;
   /** Connexions Google / Apple à afficher, une fois activées dans Supabase : ex. « google,apple ». Vide = aucune. */
   readonly VITE_AUTH_PROVIDERS?: string;
+  /** Clé publique VAPID des notifications de rappel (la même que le secret Supabase VAPID_PUBLIC_KEY). */
+  readonly VITE_VAPID_PUBLIC_KEY?: string;
 }

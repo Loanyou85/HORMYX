@@ -38,6 +38,8 @@ export default function PlanGate() {
   }, [access.loading, access.session]);
 
   if (access.loading || data === undefined) return <Loading />;
+  // Abonnement en pause : pas de second abonnement, on propose la reprise dans l'app.
+  if (access.paused) return <Navigate to="/app" replace />;
   if (access.subscriber) {
     if (!data) return <Navigate to="/bilan" replace />;
     return <PlanReveal data={data} justUnlocked={params.has("debloque")} />;

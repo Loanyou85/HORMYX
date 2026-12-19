@@ -11,6 +11,11 @@ import { SUBSCRIPTION_EVENTS } from "../_shared/stripe-sync.ts";
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
+const FUNNEL_EVENTS: Record<string, string> = {
+  "checkout.session.completed": "purchase",
+  "customer.subscription.deleted": "subscription_cancelled",
+};
+
 function subscriptionIdOf(event: Stripe.Event): string | null {
   const obj = event.data.object as unknown as Record<string, unknown>;
   if (event.type.startsWith("customer.subscription.")) return obj.id as string;
@@ -39,11 +44,15 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const { data: seen } = await admin.from("stripe_events").select("id").eq("id", event.id).maybeSingle();
     if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const subId = subscriptionIdOf(event);
       if (subId) await syncSubscription(subId);
     }
     await admin.from("stripe_events").upsert({ id: event.id, type: event.type }, { onConflict: "id", ignoreDuplicates: true });
+    // Compteurs anonymes de la page admin (une seule fois par événement, sans bloquer le webhook).
+    const counter = !seen && FUNNEL_EVENTS[event.type];
+    if (counter) await admin.rpc("bump_funnel", { p_event: counter }).then(() => undefined, () => undefined);
     return new Response(JSON.stringify({ received: true }), { headers: { "Content-Type": "application/json" } });
   } catch (e) {
     console.error("stripe-webhook", event.type, e);

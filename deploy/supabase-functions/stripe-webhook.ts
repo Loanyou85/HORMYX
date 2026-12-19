@@ -172,6 +172,10 @@ async function syncSubscription(subscriptionId) {
 
 // supabase/functions/stripe-webhook/index.ts
 var cryptoProvider = Stripe2.createSubtleCryptoProvider();
+var FUNNEL_EVENTS = {
+  "checkout.session.completed": "purchase",
+  "customer.subscription.deleted": "subscription_cancelled"
+};
 function subscriptionIdOf(event) {
   const obj = event.data.object;
   if (event.type.startsWith("customer.subscription.")) return obj.id;
@@ -200,6 +204,7 @@ Deno.serve(async (req) => {
     });
   }
   try {
+    const { data: seen } = await admin.from("stripe_events").select("id").eq("id", event.id).maybeSingle();
     if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const subId = subscriptionIdOf(event);
       if (subId) await syncSubscription(subId);
@@ -211,6 +216,10 @@ Deno.serve(async (req) => {
       onConflict: "id",
       ignoreDuplicates: true
     });
+    const counter = !seen && FUNNEL_EVENTS[event.type];
+    if (counter) await admin.rpc("bump_funnel", {
+      p_event: counter
+    }).then(() => void 0, () => void 0);
     return new Response(JSON.stringify({
       received: true
     }), {

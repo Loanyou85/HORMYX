@@ -34,6 +34,7 @@ Landing → Bilan (24 écrans) → « Votre plan est prêt » (verdict verrouill
 | `VITE_POSTHOG_HOST` | non | `https://eu.i.posthog.com` | à laisser tel quel |
 | `VITE_META_PIXEL_ID` | non | uniquement des chiffres, ex. `123456789012345` | Meta Events Manager → votre pixel |
 | `VITE_TIKTOK_PIXEL_ID` | non | ex. `C1A2B3C4D5E6F7G8H9I0` | TikTok Ads Manager → Events → votre pixel |
+| `VITE_VAPID_PUBLIC_KEY` | pour les notifications | la **clé publique** VAPID (environ 87 caractères) | générée sur la page `/admin` du site (étape 7). Sans elle, les rappels partent par email |
 
 Sans les deux variables obligatoires, le site tourne en **mode aperçu** (paiement simulé).
 Les analytics ne se chargent qu'après accord dans le bandeau cookies ; s'ils sont vides, rien n'est chargé.
@@ -52,6 +53,12 @@ Les analytics ne se chargent qu'après accord dans le bandeau cookies ; s'ils so
 | `CGV_VERSION` | non | `2026-12` (défaut). Changez-la quand vous modifiez les CGV : la version acceptée est enregistrée à chaque paiement | à choisir |
 | `HEALTH_CONSENT_VERSION` | non | `2026-12` (défaut). Même principe pour le consentement données de santé | à choisir |
 | `ANTHROPIC_API_KEY` | pour le scan et le coach | `sk-ant-api…` | [platform.claude.com](https://platform.claude.com) → Settings → API Keys → Create Key. Sans elle, le scan propose la saisie à la main et le coach affiche « pas encore activé » |
+| `RESEND_API_KEY` | pour les emails (étape 7) | `re_…` | Resend → API Keys → Create API Key (permission **Sending access**, domaine hormyx.io). Ce n'est **pas** le mot de passe SMTP déjà mis dans Supabase Auth : créez une clé à part |
+| `EMAIL_FROM` | non | `HORMYX <bonjour@hormyx.io>` (défaut) | adresse d'un domaine vérifié dans Resend |
+| `JOBS_SECRET` | pour les rappels et emails | une longue suite de lettres et chiffres, **la même** que celle du coffre Supabase (étape 7) | générée par le SQL de l'étape 7 |
+| `VAPID_PUBLIC_KEY` | pour les notifications | la même clé publique que `VITE_VAPID_PUBLIC_KEY` | page `/admin` |
+| `VAPID_PRIVATE_KEY` | pour les notifications | la **clé privée** VAPID (environ 43 caractères). Jamais dans Vercel | page `/admin` |
+| `VAPID_SUBJECT` | non | `mailto:bonjour@hormyx.io` (défaut) | une adresse de contact |
 
 **À ne pas ajouter** : `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET_KEY`.
 Supabase les fournit automatiquement à chaque fonction (et refuse les noms commençant par `SUPABASE_`).
@@ -96,7 +103,7 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
 6. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs : une fois activés dans Supabase,
    ajoutez `VITE_AUTH_PROVIDERS=google,apple` dans Vercel pour afficher les boutons (sinon ils restent cachés).
 
-## Étape 3 : Supabase, les 8 fonctions serveur (15 min)
+## Étape 3 : Supabase, les 11 fonctions serveur (15 min)
 
 Pour chaque fonction ci-dessous : **Edge Functions → Deploy a new function → Via Editor**,
 donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du fichier, puis **Deploy**.
@@ -111,9 +118,14 @@ donnez **exactement** le nom indiqué, remplacez tout le code par le contenu du 
 | `create-checkout-session` | [`deploy/supabase-functions/create-checkout-session.ts`](../deploy/supabase-functions/create-checkout-session.ts) | **désactivé** |
 | `claim-checkout` | [`deploy/supabase-functions/claim-checkout.ts`](../deploy/supabase-functions/claim-checkout.ts) | **désactivé** |
 | `stripe-webhook` | [`deploy/supabase-functions/stripe-webhook.ts`](../deploy/supabase-functions/stripe-webhook.ts) | **désactivé** |
+| `pause-subscription` | [`deploy/supabase-functions/pause-subscription.ts`](../deploy/supabase-functions/pause-subscription.ts) | **activé** |
+| `daily-jobs` | [`deploy/supabase-functions/daily-jobs.ts`](../deploy/supabase-functions/daily-jobs.ts) | **désactivé** |
+| `email-preferences` | [`deploy/supabase-functions/email-preferences.ts`](../deploy/supabase-functions/email-preferences.ts) | **désactivé** |
 
 « Verify JWT » se règle dans la fonction → **Details** (ou **Settings**) → *Enforce JWT verification*.
-Les trois fonctions désactivées sont appelées **avant** la création du compte (paiement) ou **par Stripe** : sans ce réglage, le paiement échoue.
+Les fonctions désactivées sont appelées **avant** la création du compte (paiement), **par Stripe**, par la tâche planifiée
+(`daily-jobs`, protégée par `JOBS_SECRET`) ou par le lien de désabonnement des emails (`email-preferences`, protégé par une signature) :
+sans ce réglage, elles refusent ces appels.
 
 Astuce : sur GitHub, ouvrez le fichier puis utilisez le bouton « Copy raw file » en haut à droite.
 
@@ -198,6 +210,12 @@ Sous un message d'erreur, le site affiche un **code** qui dit quoi régler :
 | « Le coach n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
 | « Le coach est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `coach`) ; ou table manquante : relancez `supabase/setup-complet.sql` |
 | « Le scan est momentanément indisponible » | clé Anthropic invalide, crédits épuisés ou limite de dépense atteinte (voir les Logs de `scan-plate`) |
+| `/admin` affiche « Statistiques indisponibles » | `setup-complet.sql` pas relancé depuis l'étape 7 |
+| `/admin` affiche « Accès réservé » | votre compte n'est pas dans la table `admins` (étape 7, point 4) |
+| « Enregistrement impossible » sur les rappels du profil | `setup-complet.sql` pas relancé depuis l'étape 7 |
+| Aucun rappel ni email | tâche planifiée absente ou `JOBS_SECRET` différent du coffre (étape 7, point 8), ou `RESEND_API_KEY` manquante |
+| Le bouton « Recevoir le rappel en notification » n'apparaît pas | `VITE_VAPID_PUBLIC_KEY` absente de Vercel (ou pas de Redeploy) ; sur iPhone, l'app doit être sur l'écran d'accueil |
+| `fonction_non_deployee_pause-subscription` | déployez `pause-subscription` (étape 3) |
 | « la fonction public.touch_updated_at() n'existe pas » dans Supabase | le 1er fichier n'a pas été exécuté : lancez `supabase/setup-complet.sql` en entier |
 | « Enregistrement impossible » sur le bilan de la semaine | la base n'est pas complète : lancez `supabase/setup-complet.sql` en entier |
 | « Enregistrement impossible » sur un repas, une séance ou un check-in | la base n'est pas complète : lancez `supabase/setup-complet.sql` en entier |
@@ -213,6 +231,65 @@ Dans Stripe, désactivez le mode Test, recréez le prix et le webhook en mode r�
 
 `STRIPE_TRIAL_DAYS=3` dans Supabase **et** `VITE_TRIAL_DAYS=3` dans Vercel (puis Redeploy).
 Le bouton devient « Essayer gratuitement » et les mentions de prélèvement s'adaptent.
+
+---
+
+## Étape 7 : rappels, emails d'accompagnement, pause, page admin (20 min)
+
+1. **Base** : SQL Editor → New query → collez **tout** [`supabase/setup-complet.sql`](../supabase/setup-complet.sql) → **Run**.
+   Il se relance sans risque : il n'ajoute que ce qui manque (tables `push_subscriptions`, `message_log`, `funnel_counts`, `admins`…).
+2. **Fonctions** : déployez `pause-subscription`, `daily-jobs`, `email-preferences` (tableau de l'étape 3)
+   et **redéployez** `create-portal-session` et `stripe-webhook` avec les fichiers à jour.
+3. **Stripe → Paramètres → Portail client** : vérifiez que **Résilier l'abonnement** est activé (sinon le bouton
+   « Continuer vers la résiliation » ouvre le portail normal).
+4. **Votre accès admin** : SQL Editor, en remplaçant l'adresse par la vôtre :
+   ```sql
+   insert into public.admins (user_id) select id from auth.users where email = 'votre@adresse.fr' on conflict do nothing;
+   ```
+5. **Clés des notifications** : connectez-vous sur le site, ouvrez `https://hormyx.io/admin` → **Générer les clés**. Copiez :
+   - la clé publique dans **Vercel** (`VITE_VAPID_PUBLIC_KEY`) **et** dans les secrets Supabase (`VAPID_PUBLIC_KEY`) ;
+   - la clé privée **uniquement** dans les secrets Supabase (`VAPID_PRIVATE_KEY`).
+   Puis Vercel → Deployments → ⋯ → **Redeploy**. À faire une seule fois.
+6. **Clé Resend** : Resend → API Keys → Create API Key (Sending access) → secret Supabase `RESEND_API_KEY`.
+7. **Tâche planifiée** (toutes les 15 minutes) : Integrations → **Cron** → activer, et **Vault** (coffre) s'il le demande. Puis SQL Editor :
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net with schema extensions;
+   select vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), 'hormyx_jobs_secret');
+   select decrypted_secret from vault.decrypted_secrets where name = 'hormyx_jobs_secret';
+   ```
+   Copiez la valeur affichée dans le secret Supabase `JOBS_SECRET` (Edge Functions → Secrets). Puis :
+   ```sql
+   select cron.schedule('hormyx-daily-jobs', '*/15 * * * *', $$
+     select net.http_post(
+       url := 'https://VOTRE-PROJET.supabase.co/functions/v1/daily-jobs',
+       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret',
+         (select decrypted_secret from vault.decrypted_secrets where name = 'hormyx_jobs_secret')),
+       body := '{}'::jsonb,
+       timeout_milliseconds := 60000
+     );
+   $$);
+   ```
+   (remplacez `VOTRE-PROJET` par l'identifiant de votre projet, celui de `VITE_SUPABASE_URL`).
+8. **Vérifier** : 15 minutes plus tard, `select status_code, content from net._http_response order by id desc limit 3;`
+   doit montrer `200` et un petit bilan (`rappels_push`, `emails`…). `401` : `JOBS_SECRET` différent du coffre.
+
+Ce que fait la tâche, en heure de Paris :
+- **rappel quotidien** à l'heure choisie dans le profil (par pas de 15 min), seulement si rien n'a été noté ce jour-là :
+  notification sur les téléphones abonnés, sinon email ;
+- **emails d'accompagnement** entre 10 h et 20 h : J+1, J+3, J+7, relance après 4 jours sans activité, et bilan du dimanche
+  (ce qui a progressé + le seul ajustement de la semaine). Désabonnement en un clic (lien en bas de chaque email, et dans le profil) ;
+- jamais deux fois le même message (table `message_log`).
+
+Notifications sur iPhone : elles ne fonctionnent qu'une fois HORMYX **ajouté à l'écran d'accueil** (iOS 16.4 ou plus) ;
+sinon le rappel arrive par email. Sur Android, elles fonctionnent directement dans Chrome.
+
+**Avant de partir** : « Résilier mon abonnement » (profil) propose d'abord une **pause d'un mois** (aucun prélèvement,
+accès suspendu, données conservées, reprise automatique ou anticipée), sans bloquer la résiliation.
+
+**Page admin** (`/admin`) : visites, taux de fin du bilan, taux écran de paiement → achat, abonnées actives, pauses,
+résiliations, MRR (abonnées payantes × 12,99 € TTC). Les visites sont des **compteurs anonymes** (aucun cookie) :
+ils démarrent le jour de la mise en ligne de l'étape 7.
 
 ---
 

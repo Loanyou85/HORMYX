@@ -183,6 +183,62 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   await p.getByRole('button', { name: /Gérer mon abonnement/ }).click();
   await p.waitForURL('**/fake-portal'); ok(true, 'portail Stripe ouvert');
 
+  // 3f. Étape 7 : focus du mois, badges, rappels, pause, résiliation
+  await p.goto(SITE + '/app'); await p.getByText('Bonjour Claire').waitFor();
+  ok(await p.getByText('Focus du mois').isVisible(), 'Aujourd’hui : focus du mois');
+  await p.waitForTimeout(500); await p.screenshot({ path: out + 'e2e-today7.png', fullPage: true });
+  await p.goto(SITE + '/app/suivi'); await p.getByRole('heading', { name: 'Mes badges' }).waitFor({ timeout: 5000 }).catch(() => null);
+  ok(await p.getByText('Première séance', { exact: false }).first().isVisible() && await p.getByText('Premier check-in : obtenu').count() === 1, 'Suivi : badges obtenus');
+  await p.goto(SITE + '/app/profil');
+  const rappel = p.getByRole('switch', { name: 'Rappel quotidien' });
+  await rappel.waitFor(); await p.waitForTimeout(300);
+  await rappel.click(); await p.getByText('Rappel activé.').waitFor({ timeout: 3000 }).catch(() => null);
+  ok((await (await fetch(MOCK + '/__state')).json()).prefs?.rappels_actives === true, 'profil : rappel quotidien enregistré');
+  ok(await p.getByText('Le rappel vous arrive par email.').isVisible(), 'profil : sans clé de notification, rappel par email');
+  await p.getByLabel('Heure du rappel').fill('08:15'); await p.getByLabel('Heure du rappel').blur(); await p.waitForTimeout(400);
+  ok((await (await fetch(MOCK + '/__state')).json()).prefs?.rappel_heure === '08:15', 'profil : heure du rappel enregistrée');
+  await p.getByRole('switch', { name: 'Emails d’accompagnement' }).or(p.getByRole('switch', { name: "Emails d'accompagnement" })).click(); await p.waitForTimeout(400);
+  ok((await (await fetch(MOCK + '/__state')).json()).prefs?.emails_accompagnement === false, 'profil : emails d’accompagnement coupés');
+  await p.screenshot({ path: out + 'e2e-rappels.png', fullPage: true });
+  await p.getByRole('button', { name: 'Résilier mon abonnement' }).click();
+  const leave = p.getByRole('dialog', { name: 'Avant de partir' });
+  ok(await leave.getByRole('button', { name: "Faire une pause d'un mois" }).isVisible() && await leave.getByRole('button', { name: 'Continuer vers la résiliation' }).isVisible(), 'avant de partir : pause proposée, résiliation accessible');
+  await leave.getByRole('button', { name: "Faire une pause d'un mois" }).click();
+  await p.getByText('Votre abonnement est en pause jusqu', { exact: false }).waitFor({ timeout: 5000 });
+  await p.getByRole('button', { name: 'Compris' }).click();
+  await p.getByRole('heading', { name: 'Votre abonnement est en pause' }).waitFor({ timeout: 8000 });
+  ok(await p.getByText('Il reprendra automatiquement le', { exact: false }).waitFor({ timeout: 3000 }).then(() => true, () => false), 'pause : écran dédié avec date de reprise');
+  await p.screenshot({ path: out + 'e2e-pause.png' });
+  await p.goto(SITE + '/plan'); await p.waitForURL('**/app', { timeout: 5000 }).catch(() => null);
+  ok(p.url().endsWith('/app'), 'pause : pas de second abonnement possible (renvoi vers l’app)');
+  await p.getByRole('button', { name: 'Reprendre maintenant' }).click();
+  ok(await p.getByText('Bonjour Claire').waitFor({ timeout: 8000 }).then(() => true, () => false), 'reprise : retour dans l’app');
+  await p.goto(SITE + '/app/profil');
+  await p.getByRole('button', { name: 'Résilier mon abonnement' }).click();
+  await p.getByRole('button', { name: 'Continuer vers la résiliation' }).click();
+  await p.waitForURL('**/fake-portal');
+  ok((await (await fetch(MOCK + '/__state')).json()).portalFlow === 'cancel', 'résiliation : portail Stripe sur l’écran de résiliation');
+  await p.goto(SITE + '/app/profil?resiliation=1');
+  ok(await p.getByText('Votre résiliation est enregistrée.').waitFor({ timeout: 5000 }).then(() => true, () => false), 'retour de résiliation : message clair');
+  const funnel = (await (await fetch(MOCK + '/__state')).json()).funnel || [];
+  ok(funnel.includes('paywall_view') && funnel.includes('checkout_start') && funnel.filter((e) => e === 'paywall_view').length === 1 && !funnel.includes('purchase'), 'compteurs anonymes : une fois par visite, achat compté par le serveur');
+
+  // 3g. Désabonnement des emails sans connexion, page admin
+  const anon = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const a = await anon.newPage();
+  await a.goto(SITE + '/desabonnement?u=11111111-2222-3333-4444-555555555555&t=jeton-ok');
+  await a.getByRole('button', { name: 'Me désabonner' }).click();
+  ok(await a.getByRole('heading', { name: "C'est fait" }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'désabonnement des emails : confirmé');
+  await a.goto(SITE + '/admin');
+  ok(await a.getByRole('heading', { name: 'Connexion nécessaire' }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'admin : connexion demandée');
+  await anon.close();
+  await p.goto(SITE + '/admin');
+  ok(await p.getByRole('heading', { name: 'Accès réservé' }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'admin : refusé sans droit');
+  await fetch(MOCK + '/__admin');
+  await p.reload();
+  ok(await p.getByText('Tableau de bord').waitFor({ timeout: 5000 }).then(() => true, () => false) && await p.getByText('129,90', { exact: false }).isVisible(), 'admin : statistiques et MRR (10 payantes × 12,99 €)');
+  await p.screenshot({ path: out + 'e2e-admin.png', fullPage: true });
+
   // 4. Recharger /merci ne recompte pas l'achat et ne casse rien
   await p.goto(SITE + '/app'); await p.waitForTimeout(800);
   ok(p.url().endsWith('/app'), 'session conservée après rechargement');

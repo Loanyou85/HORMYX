@@ -174,6 +174,69 @@ do $$ begin
 end $$;
 reset role;
 
+-- Étape 7 : préférences, notifications, journal des envois, audience anonyme, admin
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+update public.profiles set emails_accompagnement = false, rappels_actives = true, rappel_heure = '08:15';
+insert into public.push_subscriptions (endpoint, p256dh, auth)
+  values ('https://push.example/a1', repeat('B', 87), repeat('C', 22));
+do $$ begin
+  assert (select emails_accompagnement from public.profiles) = false, 'préférence email non modifiable';
+  assert (select count(*) from public.push_subscriptions) = 1, 'abonnement push non enregistré';
+  begin
+    insert into public.push_subscriptions (endpoint, user_id, p256dh, auth)
+      values ('https://push.example/x', '22222222-2222-2222-2222-222222222222', repeat('B', 87), repeat('C', 22));
+    raise exception 'abonnement push créé pour une autre utilisatrice';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.push_subscriptions (endpoint, p256dh, auth) values ('http://non-securise', repeat('B', 87), repeat('C', 22));
+    raise exception 'endpoint non https accepté';
+  exception when check_violation then null;
+  end;
+  assert (select count(*) from public.message_log) = 0;
+  begin
+    perform public.admin_stats(30);
+    raise exception 'admin_stats accessible sans être admin';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+set role authenticated;
+do $$ begin
+  assert (select count(*) from public.push_subscriptions) = 0, 'B voit les notifications de A';
+end $$;
+reset role;
+-- Visiteuse anonyme : compteurs seulement, liste blanche d'événements
+set role anon;
+select public.bump_funnel('landing_view');
+select public.bump_funnel('landing_view');
+select public.bump_funnel('purchase');
+select public.bump_funnel('nimporte_quoi');
+do $$ begin
+  assert (select count(*) from public.funnel_counts) = 0, 'compteurs lisibles par une visiteuse';
+end $$;
+reset role;
+do $$ begin
+  assert (select count from public.funnel_counts where event = 'landing_view') = 2, 'compteur de visites';
+  assert (select count(*) from public.funnel_counts where event = 'nimporte_quoi') = 0, 'événement hors liste enregistré';
+end $$;
+-- Admin
+insert into public.admins values ('11111111-1111-1111-1111-111111111111');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare s jsonb;
+begin
+  s := public.admin_stats(30);
+  assert (s->'entonnoir'->>'landing_view')::int = 2, 'stats : visites';
+  assert (s->'entonnoir'->>'purchase')::int = 1, 'stats : achats';
+  assert (s->>'abonnees_actives')::int = 1, 'stats : abonnées actives';
+  assert (s->>'comptes')::int = 2, 'stats : comptes';
+end $$;
+reset role;
+
 -- Suppression du compte : tout part en cascade
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 do $$ begin
@@ -185,5 +248,7 @@ do $$ begin
   assert (select count(*) from public.scan_usage) = 0;
   assert (select count(*) from public.weekly_checks) = 0;
   assert (select count(*) from public.coach_usage) = 0;
+  assert (select count(*) from public.push_subscriptions) = 0;
+  assert (select count(*) from public.admins) = 0;
 end $$;
 select 'RLS OK' as resultat;

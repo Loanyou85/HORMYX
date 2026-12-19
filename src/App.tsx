@@ -21,6 +21,8 @@ const Player = lazy(() => import("./app/pages/Player"));
 const ExerciseSheet = import.meta.env.DEV ? lazy(() => import("./app/dev/ExerciseSheet")) : null;
 const RequireSubscriber = lazy(() => import("./components/RequireSubscriber").then((m) => ({ default: m.RequireSubscriber })));
 const Legal = lazy(() => import("./pages/Legal"));
+const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
+const Admin = lazy(() => import("./pages/Admin"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -67,6 +69,8 @@ export default function App() {
             <Route path="*" element={<Navigate to="/app" replace />} />
           </Route>
           <Route path="/legal/:page" element={<Legal />} />
+          <Route path="/desabonnement" element={<Unsubscribe />} />
+          <Route path="/admin" element={<Admin />} />
           {ExerciseSheet && <Route path="/dev/exercices" element={<ExerciseSheet />} />}
           <Route path="/cookies" element={<Navigate to="/legal/cookies" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

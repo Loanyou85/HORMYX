@@ -4,7 +4,7 @@ import { Button } from "../../components/Button";
 import { useAppData } from "../AppData";
 import { addDays, parseDay } from "../dates";
 import { TRIGGERS, type CheckinRow, type TriggerId } from "../repo";
-import { DoctorReport, Evolution, Insights, WeeklyCheck } from "../SuiviSections";
+import { Badges, DoctorReport, Evolution, Insights, WeeklyCheck } from "../SuiviSections";
 import { Card, ErrorNote, PageHeader, Scale } from "../ui";
 
 type Values = Omit<CheckinRow, "day">;
@@ -154,6 +154,7 @@ export default function Checkin() {
       <WeeklyCheck />
       <Insights />
       <Evolution />
+      <Badges />
       <DoctorReport />
     </div>
   );

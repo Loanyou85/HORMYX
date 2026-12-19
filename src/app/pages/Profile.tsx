@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, CreditCard, Download, FileText, LogOut, Moon, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, CreditCard, DoorOpen, Download, FileText, LogOut, Moon, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { DISCLAIMER } from "../../config";
 import { backendReady, setPreviewUnlocked } from "../../lib/access";
@@ -10,6 +10,10 @@ import { THEME_KEY } from "../AppLayout";
 import { useAppData } from "../AppData";
 import { clearLocalAppData } from "../repo";
 import { clearCoachHistory } from "../coach";
+import { track } from "../../lib/analytics";
+import { clearLocalPrefs } from "../prefs";
+import { disablePush } from "../push";
+import { LeaveSheet, RemindersCard } from "../RetentionSettings";
 import { Card, ErrorNote, PageHeader, Sheet } from "../ui";
 
 const rowCls = "flex min-h-14 w-full items-center gap-3 px-1 text-left text-[16px] font-semibold";
@@ -33,6 +37,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
       }
       clearLocalAppData();
       clearCoachHistory();
+      clearLocalPrefs();
       localStorage.removeItem(THEME_KEY);
       navigate("/?compte=supprime", { replace: true });
     } catch (e) {
@@ -88,10 +93,23 @@ export default function Profile() {
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === "sombre");
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const cancelled = params.get("resiliation") === "1";
 
   useEffect(() => {
     if (supabase) void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
   }, []);
+
+  // Retour du portail Stripe après une résiliation
+  useEffect(() => {
+    if (!cancelled) return;
+    const key = "hormyx.evt.resiliation";
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, "1");
+      track("subscription_cancelled");
+    }
+  }, [cancelled]);
 
   const exportData = async () => {
     setNotice("");
@@ -131,6 +149,8 @@ export default function Profile() {
   };
 
   const signOut = async () => {
+    // Les rappels ne doivent plus arriver sur cet appareil une fois déconnectée.
+    await disablePush().catch(() => undefined);
     if (supabase) await supabase.auth.signOut();
     else setPreviewUnlocked(false);
     clearCoachHistory();
@@ -170,6 +190,20 @@ export default function Profile() {
         </Link>
       </Card>
 
+      {cancelled && (
+        <Card className="mt-4 border-2 border-line">
+          <p className="text-[17px] font-bold">Votre résiliation est enregistrée.</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-muted">
+            Vous gardez l'accès jusqu'à la fin de la période déjà payée. Merci d'avoir pris ce temps pour vous, et à bientôt peut-être.
+          </p>
+          <button type="button" onClick={() => setParams({}, { replace: true })} className="mt-2 min-h-12 text-[15px] font-semibold text-cta">
+            Fermer
+          </button>
+        </Card>
+      )}
+
+      <RemindersCard />
+
       <Card className="mt-4 py-2">
         <button type="button" role="switch" aria-checked={dark} onClick={toggleDark} className={rowCls}>
           <Moon size={20} className="text-cta" />
@@ -184,7 +218,13 @@ export default function Profile() {
           <span className="flex-1">Gérer mon abonnement</span>
           <ChevronRight size={20} className="text-muted" />
         </button>
-        <p className="-mt-2 pb-2 pl-9 text-[14px] text-muted">Moyen de paiement, factures, résiliation.</p>
+        <p className="-mt-2 pb-2 pl-9 text-[14px] text-muted">Moyen de paiement, factures.</p>
+        <hr className="border-line" />
+        <button type="button" onClick={() => setLeaving(true)} className={rowCls}>
+          <DoorOpen size={20} className="text-cta" />
+          <span className="flex-1">Résilier mon abonnement</span>
+          <ChevronRight size={20} className="text-muted" />
+        </button>
         <hr className="border-line" />
         <button type="button" onClick={signOut} className={rowCls}>
           <LogOut size={20} className="text-cta" />
@@ -224,6 +264,7 @@ export default function Profile() {
 
       <p className="mt-6 text-center text-[13px] leading-relaxed text-muted">{DISCLAIMER}</p>
       {deleting && <DeleteAccount onClose={() => setDeleting(false)} />}
+      {leaving && <LeaveSheet onClose={() => setLeaving(false)} />}
     </div>
   );
 }

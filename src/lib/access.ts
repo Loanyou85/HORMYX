@@ -17,6 +17,8 @@ export interface AccessState {
   loading: boolean;
   session: Session | null;
   subscriber: boolean;
+  /** Abonnement en pause (« Avant de partir ») : l'app est suspendue, les données conservées. */
+  paused: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -26,17 +28,24 @@ export async function isSubscriber(): Promise<boolean> {
   return !error && data === true;
 }
 
+async function isPaused(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("subscriptions").select("id").eq("paused", true).in("status", ["active", "trialing", "paused"]).limit(1);
+  return !error && (data?.length ?? 0) > 0;
+}
+
 export function useAccess(): AccessState {
-  const [state, setState] = useState<Omit<AccessState, "refresh">>({ loading: true, session: null, subscriber: false });
+  const [state, setState] = useState<Omit<AccessState, "refresh">>({ loading: true, session: null, subscriber: false, paused: false });
 
   const refresh = useCallback(async () => {
     if (!supabase) {
-      setState({ loading: false, session: null, subscriber: previewUnlocked() });
+      setState({ loading: false, session: null, subscriber: previewUnlocked(), paused: false });
       return;
     }
     const { data } = await supabase.auth.getSession();
     const subscriber = data.session ? await isSubscriber() : false;
-    setState({ loading: false, session: data.session, subscriber });
+    const paused = data.session && !subscriber ? await isPaused() : false;
+    setState({ loading: false, session: data.session, subscriber, paused });
   }, []);
 
   useEffect(() => {

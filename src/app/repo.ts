@@ -49,8 +49,16 @@ export interface WeeklyRow {
   force_reps: number | null;
 }
 
+/** Compteurs depuis le début (les listes chargées ne couvrent que 13 semaines). */
+export interface Totals {
+  checkins: number;
+  scans: number;
+  premierTour: number | null; // tour de taille du tout premier bilan hebdomadaire
+}
+
 export interface Repo {
   startDay(): Promise<string>;
+  totals(): Promise<Totals>;
   workouts(): Promise<WorkoutRow[]>;
   addWorkout(w: Omit<WorkoutRow, "id">): Promise<void>;
   checkins(fromDay: string): Promise<CheckinRow[]>;
@@ -83,6 +91,15 @@ const supabaseRepo = (): Repo => {
     async startDay() {
       const { data } = await db.from("profiles").select("created_at").maybeSingle();
       return data?.created_at ? isoDay(new Date(data.created_at)) : isoDay();
+    },
+    async totals() {
+      const [c, m, w] = await Promise.all([
+        db.from("checkins").select("day", { count: "exact", head: true }),
+        db.from("meals").select("id", { count: "exact", head: true }).eq("source", "scan"),
+        db.from("weekly_checks").select("tour_taille_cm").order("week").limit(1),
+      ]);
+      if (c.error || m.error || w.error) throw new Error("Chargement impossible");
+      return { checkins: c.count ?? 0, scans: m.count ?? 0, premierTour: num(w.data?.[0]?.tour_taille_cm) };
     },
     async workouts() {
       return check(await db.from("workouts").select("id, done_on, type, niveau, duree_min").order("done_on"));
@@ -144,6 +161,11 @@ const localRepo = (): Repo => ({
   async startDay() {
     return load().start;
   },
+  async totals() {
+    const d = load();
+    const first = [...(d.weekly ?? [])].sort((a, b) => a.week.localeCompare(b.week))[0];
+    return { checkins: d.checkins.length, scans: d.meals.filter((m) => m.source === "scan").length, premierTour: first ? first.tour_taille_cm : null };
+  },
   async workouts() {
     return [...load().workouts].sort((a, b) => a.done_on.localeCompare(b.done_on));
   },
@@ -184,4 +206,7 @@ const localRepo = (): Repo => ({
 });
 
 export const repo: Repo = supabase ? supabaseRepo() : localRepo();
-export const clearLocalAppData = () => localStorage.removeItem(KEY);
+export const clearLocalAppData = () => {
+  localStorage.removeItem(KEY);
+  localStorage.removeItem("hormyx.badges-vus");
+};

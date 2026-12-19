@@ -49,7 +49,29 @@ http.createServer((req, res) => {
         if (json.answers) state.answers = json.answers;
         return send(200, { plan: {}, firstSave: true });
       case '/functions/v1/create-portal-session':
+        state.portalFlow = json.flow || 'portail';
         return send(200, { url: `http://localhost:${PORT}/fake-portal` });
+      case '/functions/v1/pause-subscription': {
+        const resumesAt = new Date(Date.now() + 30 * 86400000).toISOString();
+        if (json.action === 'pause') { state.paused = true; state.subscriber = false; return send(200, { paused: true, resumesAt }); }
+        if (json.action === 'resume') { state.paused = false; state.subscriber = true; return send(200, { paused: false, resumesAt: null }); }
+        if (json.action === 'status') return send(200, { paused: !!state.paused, resumesAt: state.paused ? resumesAt : null });
+        return send(400, { error: 'Action inconnue' });
+      }
+      case '/rest/v1/subscriptions':
+        return rows(state.paused ? [{ id: 'sub_1' }] : []);
+      case '/rest/v1/push_subscriptions':
+        return send(201);
+      case '/rest/v1/rpc/bump_funnel':
+        state.funnel = (state.funnel || []).concat(json.p_event); return send(204);
+      case '/rest/v1/rpc/admin_stats':
+        if (!state.admin) return send(403, { code: '42501', message: 'Accès réservé' });
+        return send(200, { depuis: '2026-11-20', entonnoir: { landing_view: 200, onboarding_start: 80, onboarding_complete: 60, paywall_view: 50, checkout_start: 10, purchase: 5 }, par_jour: [{ jour: '2026-12-18', visites: 20, achats: 1 }], abonnees_actives: 12, en_essai: 2, en_pause: 1, resiliation_programmee: 1, resiliees_periode: 2, nouvelles_periode: 5, comptes: 20 });
+      case '/__admin':
+        state.admin = true; return send(200, {});
+      case '/functions/v1/email-preferences':
+        if (!/^[0-9a-f-]{36}$/.test(json.u || '') || json.t !== 'jeton-ok') return send(400, { error: 'Lien invalide' });
+        state.unsubscribed = json.u; return send(200, { ok: true });
       case '/fake-portal':
         res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<h1>Portail Stripe (faux)</h1>');
       case '/rest/v1/rpc/is_subscriber':
@@ -59,12 +81,14 @@ http.createServer((req, res) => {
       case '/rest/v1/plans':
         return rows(state.answers ? [{ ajustements: {} }] : []);
       case '/rest/v1/profiles':
-        return rows([{ prenom: state.answers?.prenom ?? '', created_at: new Date().toISOString() }]);
+        if (req.method === 'PATCH') { state.prefs = { ...(state.prefs || {}), ...json }; return send(204); }
+        return rows([{ prenom: state.answers?.prenom ?? '', created_at: new Date().toISOString(), rappels_actives: false, rappel_heure: '18:30:00', emails_accompagnement: true, ...(state.prefs || {}) }]);
       case '/rest/v1/workouts':
       case '/rest/v1/checkins':
       case '/rest/v1/meals':
       case '/rest/v1/weekly_checks': {
         const table = url.pathname.split('/').pop();
+        if (req.method === 'HEAD') return send(200, undefined, { 'Content-Range': `*/${state[table].length}` });
         if (req.method === 'GET') return rows(state[table]);
         if (req.method === 'POST') {
           const items = (Array.isArray(json) ? json : [json]).map((r) => ({ id: 'r' + ++seq, ...r }));

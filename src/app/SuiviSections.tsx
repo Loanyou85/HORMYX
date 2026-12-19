@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileText, Lightbulb, Pencil, Ruler, Share2, Timer, TrendingUp } from "lucide-react";
+import { Award, Download, FileText, Lightbulb, Lock, Pencil, Ruler, Share2, Timer, TrendingUp } from "lucide-react";
 import { Button } from "../components/Button";
 import { track } from "../lib/analytics";
 import { useAppData } from "./AppData";
@@ -362,5 +362,58 @@ export function DoctorReport() {
         </div>
       )}
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Badges sobres de progression                                        */
+/* ------------------------------------------------------------------ */
+
+export function Badges() {
+  const d = useAppData();
+  // Les badges nouveaux de cette visite restent mis en avant, puis sont marqués comme vus.
+  const [fresh] = useState(() => d.badges.filter((b) => b.obtenu && !d.seenBadges.includes(b.id)).map((b) => b.id));
+  const ref = useRef<HTMLElement>(null);
+  const earnedKey = d.badges.filter((b) => b.obtenu).map((b) => b.id).join(",");
+  const markSeen = useRef(d.markBadgesSeen);
+  markSeen.current = d.markBadgesSeen;
+
+  useEffect(() => {
+    markSeen.current();
+  }, [earnedKey]);
+
+  useEffect(() => {
+    if (window.location.hash === "#badges") ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  const earned = d.badges.filter((b) => b.obtenu).length;
+  return (
+    <section ref={ref} id="badges" className="mt-4 scroll-mt-4 rounded-[20px] bg-surface p-5 shadow-soft" aria-labelledby="badges-titre">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="badges-titre" className="flex items-center gap-2 text-[19px] font-extrabold">
+          <Award size={20} className="text-cta" aria-hidden="true" /> Mes badges
+        </h2>
+        <p className="text-[14px] font-semibold text-muted">
+          {earned} / {d.badges.length}
+        </p>
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-2">
+        {d.badges.map((b) => (
+          <li
+            key={b.id}
+            className={`rounded-[16px] p-3 ${b.obtenu ? "bg-blush" : "border-2 border-dashed border-line"} ${fresh.includes(b.id) ? "ring-2 ring-cta" : ""}`}
+          >
+            <p className={`flex items-start gap-1.5 text-[15px] font-bold leading-snug ${b.obtenu ? "" : "text-muted"}`}>
+              {b.obtenu ? <Award size={18} className="mt-0.5 shrink-0 text-cta" aria-hidden="true" /> : <Lock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
+              <span>
+                {b.titre}
+                <span className="sr-only">{b.obtenu ? " : obtenu" : " : pas encore"}</span>
+              </span>
+            </p>
+            {b.obtenu && <p className="mt-1 text-[13px] leading-snug text-muted">{fresh.includes(b.id) ? "Nouveau ! " : ""}{b.detail}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
