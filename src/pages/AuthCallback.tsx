@@ -4,7 +4,7 @@ import { Loading } from "../components/Loading";
 import { destinationAfterLogin } from "../lib/postLogin";
 import { supabase } from "../lib/supabase";
 
-/** Retour du lien email ou de Google / Apple (échange du code PKCE par supabase-js). */
+/** Retour du lien email ou de Google / Apple (supabase-js lit la session dans l'URL). */
 export default function AuthCallback() {
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
@@ -13,7 +13,9 @@ export default function AuthCallback() {
   useEffect(() => {
     if (done.current) return;
     done.current = true;
-    if (!supabase || new URLSearchParams(window.location.search).has("error")) {
+    const hasError =
+      new URLSearchParams(window.location.search).has("error") || new URLSearchParams(window.location.hash.slice(1)).has("error");
+    if (!supabase || hasError) {
       setFailed(true);
       return;
     }
@@ -34,10 +36,10 @@ export default function AuthCallback() {
       <div className="max-w-sm">
         <h1 className="text-[24px] font-extrabold">Ce lien a expiré</h1>
         <p className="mt-2 text-[16px] text-muted">
-          Les liens de connexion sont valables peu de temps et une seule fois. Demandez plutôt un code à 6 chiffres.
+          Les liens de connexion sont valables peu de temps et une seule fois. Demandez-en un nouveau : il arrive en quelques secondes.
         </p>
         <Link to="/connexion" className="mt-6 inline-flex h-14 items-center rounded-full bg-cta px-7 font-bold text-white">
-          Recevoir un code
+          Recevoir un nouveau lien
         </Link>
       </div>
     </div>

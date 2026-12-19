@@ -32,6 +32,7 @@ http.createServer((req, res) => {
         state.subscriber = true;
         return send(200, { status: 'ok', created: true, active: true, tokenHash: 'th_1', value: 12.99, currency: 'EUR' });
       case '/auth/v1/otp':
+        state.otpBody = json; state.otpQuery = url.search;
         return send(200, {});
       case '/auth/v1/verify':
         if (json.token && json.token !== '123456') return send(400, { code: 'otp_expired', msg: 'Token has expired or is invalid' });

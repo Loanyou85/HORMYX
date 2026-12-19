@@ -196,13 +196,25 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
 
   // 6. Connexion par code à 6 chiffres
   await p.getByPlaceholder('vous@exemple.fr').fill('claire@test.fr');
-  await p.getByRole('button', { name: /Recevoir mon code/ }).click();
+  await p.getByRole('button', { name: /Recevoir mon lien/ }).click();
   await p.getByLabel('Code à 6 chiffres').fill('000000');
   await p.getByRole('button', { name: /Me connecter/ }).click(); await p.waitForTimeout(600);
   ok(await p.getByRole('alert').isVisible(), 'mauvais code refusé avec message');
   await p.getByLabel('Code à 6 chiffres').fill('123456');
   await p.getByRole('button', { name: /Me connecter/ }).click();
   await p.waitForURL('**/app', { timeout: 8000 }); ok(true, 'bon code : retour direct dans l’app');
+
+  // 6b. Lien de l'email ouvert dans un AUTRE navigateur (ex. application Gmail) : ça marche quand même
+  const otp = await (await fetch(MOCK + '/__state')).json();
+  ok(!otp.otpBody.code_challenge && /auth\/callback/.test(decodeURIComponent(otp.otpQuery)), 'lien email sans PKCE, retour sur /auth/callback');
+  const other = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const q = await other.newPage();
+  const at = `${Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: 'u-1', role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, email: 'claire@test.fr' })).toString('base64url')}.sig`;
+  await q.goto(SITE + `/auth/callback#access_token=${at}&refresh_token=rt&expires_in=3600&expires_at=${Math.floor(Date.now() / 1000) + 3600}&token_type=bearer&type=magiclink`);
+  await q.waitForURL('**/app', { timeout: 8000 }); ok(true, 'lien email ouvert dans un autre navigateur : connectée');
+  await q.goto(SITE + '/auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  ok(await q.getByText('Ce lien a expiré').isVisible({ timeout: 5000 }).catch(() => false) || await q.getByText('Ce lien a expiré').waitFor({ timeout: 5000 }).then(() => true, () => false), 'lien expiré : message clair + nouveau lien');
+  await other.close();
 
   // 7. Suppression du compte
   await p.goto(SITE + '/app/profil');

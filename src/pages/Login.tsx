@@ -25,6 +25,12 @@ function AppleIcon() {
   );
 }
 
+/** Google / Apple : affichés seulement s'ils sont activés dans Supabase (sinon le bouton mène à une erreur). */
+const PROVIDERS = (import.meta.env.VITE_AUTH_PROVIDERS ?? "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter((s): s is "google" | "apple" => s === "google" || s === "apple");
+
 /**
  * Connexion des abonnées (le compte est créé automatiquement au paiement).
  * Code à 6 chiffres reçu par email : fiable sur mobile, même quand l'email
@@ -50,7 +56,9 @@ export default function Login() {
       setError(
         /signups not allowed|not found|user/i.test(e.message)
           ? "Aucun abonnement avec cet email. Utilisez l'adresse saisie lors du paiement, ou faites votre bilan pour commencer."
-          : "Envoi impossible pour le moment. Réessayez dans une minute.",
+          : /rate|limit|seconds|too many/i.test(e.message)
+            ? "Un email vient déjà de partir. Patientez une minute avant d'en redemander un."
+            : "Envoi impossible pour le moment. Réessayez dans une minute.",
       );
       return;
     }
@@ -114,27 +122,36 @@ export default function Login() {
                 />
               </label>
               <Button block type="submit" disabled={!validEmail || busy || !backendReady}>
-                <Mail size={19} /> {busy ? "Envoi…" : "Recevoir mon code"}
+                <Mail size={19} /> {busy ? "Envoi…" : "Recevoir mon lien de connexion"}
               </Button>
             </form>
-            <div className="my-6 flex items-center gap-3 text-[14px] font-semibold text-muted">
-              <span className="h-px flex-1 bg-line" /> ou <span className="h-px flex-1 bg-line" />
-            </div>
-            <div className="space-y-3">
-              <Button block variant="outline" onClick={() => void oauth("apple")} disabled={!backendReady}>
-                <AppleIcon /> Continuer avec Apple
-              </Button>
-              <Button block variant="outline" onClick={() => void oauth("google")} disabled={!backendReady}>
-                <GoogleIcon /> Continuer avec Google
-              </Button>
-            </div>
+            {PROVIDERS.length > 0 && (
+              <>
+                <div className="my-6 flex items-center gap-3 text-[14px] font-semibold text-muted">
+                  <span className="h-px flex-1 bg-line" /> ou <span className="h-px flex-1 bg-line" />
+                </div>
+                <div className="space-y-3">
+                  {PROVIDERS.includes("apple") && (
+                    <Button block variant="outline" onClick={() => void oauth("apple")} disabled={!backendReady}>
+                      <AppleIcon /> Continuer avec Apple
+                    </Button>
+                  )}
+                  {PROVIDERS.includes("google") && (
+                    <Button block variant="outline" onClick={() => void oauth("google")} disabled={!backendReady}>
+                      <GoogleIcon /> Continuer avec Google
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
           </>
         ) : (
           <>
-            <h1 className="mt-2 text-[30px] font-extrabold leading-tight">Entrez votre code</h1>
+            <h1 className="mt-2 text-[30px] font-extrabold leading-tight">Ouvrez votre email</h1>
             <p className="mt-2 text-[17px] text-muted">
-              Nous l'avons envoyé à <strong className="text-ink">{email}</strong>. Vous pouvez aussi cliquer sur le lien de l'email.
+              Nous venons d'écrire à <strong className="text-ink">{email}</strong>. Appuyez sur le <strong className="text-ink">lien de connexion</strong> de l'email. S'il contient un code à 6 chiffres, vous pouvez aussi le saisir ci-dessous.
             </p>
+            <p className="mt-2 text-[15px] text-muted">Rien reçu après 2 minutes ? Regardez dans les spams ou « Promotions ».</p>
             <form
               className="mt-8 space-y-3"
               onSubmit={(e) => {
@@ -157,7 +174,7 @@ export default function Login() {
                 {busy ? "Vérification…" : "Me connecter"}
               </Button>
               <Button block variant="ghost" type="button" onClick={() => void sendCode()} disabled={busy}>
-                Renvoyer un code
+                Renvoyer l'email
               </Button>
             </form>
           </>

@@ -10,4 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_ANON_KEY?: string;
   /** Jours d'essai gratuit affichés (doit correspondre à STRIPE_TRIAL_DAYS côté serveur). */
   readonly VITE_TRIAL_DAYS?: string;
+  /** Connexions Google / Apple à afficher, une fois activées dans Supabase : ex. « google,apple ». Vide = aucune. */
+  readonly VITE_AUTH_PROVIDERS?: string;
 }

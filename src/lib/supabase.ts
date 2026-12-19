@@ -9,7 +9,10 @@ export const backendReady = Boolean(url && key);
 
 export const supabase: SupabaseClient | null = backendReady
   ? createClient(url!, key!, {
-      auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      // « implicit » : le lien de connexion reçu par email fonctionne dans n'importe quel navigateur
+      // (application Gmail, autre téléphone…). Avec « pkce », il ne marche que dans le navigateur
+      // qui a demandé l'email, ce qui échoue souvent sur mobile.
+      auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     })
   : null;
 

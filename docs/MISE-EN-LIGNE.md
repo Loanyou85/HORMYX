@@ -28,6 +28,7 @@ Landing → Bilan (24 écrans) → « Votre plan est prêt » (verdict verrouill
 |---|---|---|---|
 | `VITE_SUPABASE_URL` | **oui** | `https://abcdefgh.supabase.co` (sans `/` à la fin) | Supabase → Project Settings → Data API → Project URL |
 | `VITE_SUPABASE_ANON_KEY` | **oui** | la clé **publique** : `sb_publishable_…` (ou l'ancienne clé `anon`, qui commence par `eyJ…`) | Supabase → Project Settings → API Keys |
+| `VITE_AUTH_PROVIDERS` | non | `google`, `apple` ou `google,apple`, **seulement** après les avoir activés dans Supabase → Authentication → Providers | à choisir |
 | `VITE_TRIAL_DAYS` | non | `0` (pas d'essai). Mettre la **même** valeur que `STRIPE_TRIAL_DAYS` | à choisir |
 | `VITE_POSTHOG_KEY` | non | `phc_…` | PostHog (région **EU**) → Project Settings → Project API Key |
 | `VITE_POSTHOG_HOST` | non | `https://eu.i.posthog.com` | à laisser tel quel |
@@ -79,14 +80,21 @@ Le site fonctionne déjà en mode aperçu : testez le bilan sur votre téléphon
    - Ce fichier installe toute la base d'un coup (il regroupe les 4 fichiers de `supabase/migrations/`).
    - Vous pouvez le relancer sans risque, par exemple après une mise à jour d'HORMYX : ce qui existe déjà est conservé.
    - ⚠️ Désactivez la traduction automatique de Chrome sur supabase.com et github.com (icône de traduction dans la barre d'adresse → « Ne jamais traduire ce site ») : une fois traduit, le code SQL ne fonctionne plus.
-3. **Authentication → URL Configuration** :
-   - Site URL : votre `SITE_URL`
-   - Redirect URLs : ajoutez `https://votre-site/auth/callback`
-4. **Authentication → Email Templates → Magic Link** :
+3. **Authentication → URL Configuration** (obligatoire, sinon le lien de l'email mène à `localhost:3000`) :
+   - Site URL : votre `SITE_URL`, ex. `https://hormyx.io`
+   - Redirect URLs : ajoutez `https://hormyx.io/auth/callback` et `https://www.hormyx.io/auth/callback`
+4. **Authentication → SMTP Settings** (obligatoire avant d'avoir des clientes) : le service d'envoi intégré de Supabase
+   n'écrit qu'aux membres de votre équipe Supabase, quelques emails par heure. Branchez un service d'envoi, par exemple **Resend** :
+   - resend.com → Domains → Add domain `hormyx.io` → ajoutez chez votre registraire les enregistrements DNS affichés, attendez « Verified » ;
+   - resend.com → API Keys → Create (permission « Sending access ») ;
+   - Supabase → SMTP : hôte `smtp.resend.com`, port `465`, utilisateur `resend`, mot de passe = la clé Resend,
+     expéditeur `bonjour@hormyx.io`, nom `HORMYX`.
+5. **Authentication → Email Templates → Magic Link** (modifiable une fois le SMTP branché) :
    - Sujet : `Votre code de connexion HORMYX`
    - Corps : collez le contenu de [`supabase/templates/magic_link.html`](../supabase/templates/magic_link.html) (code à 6 chiffres + lien).
-5. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs au lancement.
-6. Avant le lancement réel : **Authentication → SMTP Settings**, branchez un service d'envoi (Brevo, Resend…). L'envoi intégré de Supabase est limité à quelques emails par heure, suffisant pour tester.
+   - Sans ce modèle, l'email (en anglais) ne contient que le lien : la connexion marche quand même, le code en plus est seulement plus pratique.
+6. **Authentication → Sign In / Providers → Email** : laissez activé. Google et Apple sont facultatifs : une fois activés dans Supabase,
+   ajoutez `VITE_AUTH_PROVIDERS=google,apple` dans Vercel pour afficher les boutons (sinon ils restent cachés).
 
 ## Étape 3 : Supabase, les 8 fonctions serveur (15 min)
 
@@ -183,7 +191,8 @@ Sous un message d'erreur, le site affiche un **code** qui dit quoi régler :
 | « Paiement momentanément indisponible » | `STRIPE_SECRET_KEY` ou `STRIPE_PRICE_ID` manquant, ou `create-checkout-session` avec Verify JWT activé |
 | Retour de paiement bloqué sur « Confirmation en cours » | `claim-checkout` avec Verify JWT activé, ou `SITE_URL` différent de l'adresse du site |
 | Webhooks en erreur 400 dans Stripe | `STRIPE_WEBHOOK_SECRET` incorrect |
-| Code de connexion jamais reçu | Limite d'envoi Supabase atteinte : branchez un SMTP |
+| Code de connexion jamais reçu | Pas de SMTP branché (le service intégré n'écrit qu'aux membres de l'équipe Supabase) ou limite d'envoi atteinte : étape 2, point 4 |
+| Le lien de l'email ouvre `localhost:3000` | Authentication → URL Configuration : Site URL et Redirect URLs (étape 2, point 3) |
 | « Failed to fetch » ou erreur CORS dans la console | l'adresse ouverte n'est pas dans `ALLOWED_ORIGINS` / `SITE_URL` (attention au `www` et au `/` final) |
 | « Le scan n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
 | « Le coach n'est pas encore activé » | `ANTHROPIC_API_KEY` absente des secrets Supabase |
