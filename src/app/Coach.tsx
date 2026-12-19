@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowUp, Phone, Stethoscope, Trash2, X } from "lucide-react";
 import { track } from "../lib/analytics";
 import { useAppData } from "./AppData";
+import { FunctionError } from "../lib/supabase";
 import { askCoach, clearCoachHistory, loadHistory, MAX_USER_CHARS, saveHistory, SUGGESTIONS, type Alerte, type CoachMsg } from "./coach";
 
 function AlertCard({ alerte }: { alerte: Alerte }) {
@@ -39,6 +40,7 @@ export default function Coach({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [restants, setRestants] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -75,6 +77,7 @@ export default function Coach({ onClose }: { onClose: () => void }) {
   const send = async (history: CoachMsg[]) => {
     setBusy(true);
     setError("");
+    setErrorCode("");
     try {
       const r = await askCoach(history, plan.plan.proteinesRepas);
       const next = [...history, { role: "assistant" as const, content: r.reply, alerte: r.alerte }];
@@ -84,6 +87,8 @@ export default function Coach({ onClose }: { onClose: () => void }) {
       track("coach_message");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Le coach est momentanément indisponible.");
+      // Code technique (ex. fonction_non_deployee_coach) pour savoir quoi régler.
+      setErrorCode(e instanceof FunctionError && /_coach$|^site_/.test(e.code) ? e.code : "");
     } finally {
       setBusy(false);
     }
@@ -212,6 +217,7 @@ export default function Coach({ onClose }: { onClose: () => void }) {
           {error && (
             <div className="mt-3 rounded-2xl bg-blush px-4 py-3 text-[15px]" role="alert">
               <p>{error}</p>
+              {errorCode && <p className="mt-1 text-[14px] text-muted">Code : {errorCode}</p>}
               {waitingRetry && (
                 <button type="button" onClick={() => void send(msgs)} className="mt-2 min-h-12 rounded-full bg-surface px-5 font-bold">
                   Réessayer
