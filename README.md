@@ -39,7 +39,7 @@ Variables d'environnement : copier `.env.example` en `.env.local`. Sans clés, l
 Le tunnel est pensé pour convertir : **le verdict et le plan se débloquent au paiement**, juste après le questionnaire, sans inscription préalable.
 
 - `/` landing
-- `/bilan` questionnaire (24 écrans, reprise automatique)
+- `/bilan` questionnaire (14 écrans, 13 si l'âge est choisi sur l'accueil ; questions faciles d'abord, consentement santé juste avant la première question de santé, prénom à la fin ; reprise automatique)
 - `/plan` fin du bilan : verdict verrouillé + paiement ; après paiement, verdict et plan complets
 - `/merci` retour de Stripe : compte créé avec l'email du paiement, connexion automatique
 - `/connexion` abonnées : code ou lien par email, Google, Apple

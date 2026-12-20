@@ -16,6 +16,20 @@ export interface Review {
 /** Avis réels uniquement. */
 export const REVIEWS: Review[] = [];
 
+export interface Founder {
+  nom: string;
+  /** Ex. « Fondateur » ou « Diététicienne diplômée » : uniquement un titre réel. */
+  role: string;
+  /** 2 à 4 phrases : pourquoi HORMYX existe. */
+  histoire: string;
+  photo?: string; // ex. "/fondateur.jpg" dans public/
+}
+/**
+ * Section « Qui est derrière HORMYX » de la page d'accueil, masquée tant que c'est null.
+ * Exemple à adapter : { nom: "Prénom Nom", role: "Fondateur", histoire: "J'ai créé HORMYX après avoir vu ma mère…", photo: "/fondateur.jpg" }
+ */
+export const FOUNDER: Founder | null = null;
+
 /** Liens réseaux sociaux (masqués tant qu'ils sont vides). */
 export const SOCIAL = {
   instagram: "",

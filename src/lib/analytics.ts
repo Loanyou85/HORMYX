@@ -10,6 +10,7 @@ import { getConsent, onConsentChange, type Consent } from "./consent";
 
 export type EventName =
   | "landing_view"
+  | "landing_view_inapp"
   | "onboarding_start"
   | "onboarding_start_age"
   | "landing_cta"
@@ -137,10 +138,17 @@ const AD_EVENTS = new Set(["landing_view", "onboarding_start", "onboarding_compl
  * sans cookie ni identifiant, une fois par visite et par étape. L'achat, la pause et la
  * résiliation sont comptés par le serveur.
  */
-const FUNNEL = new Set(["landing_view", "onboarding_start", "onboarding_complete", "plan_view", "paywall_view", "checkout_start"]);
+const FUNNEL = new Set(["landing_view", "landing_view_inapp", "onboarding_start", "onboarding_complete", "plan_view", "paywall_view", "checkout_start"]);
+/** Une étape du bilan franchie (« onboarding_step_<id> ») : sert à voir à quelle question on abandonne. Aucune réponse n'est envoyée. */
+const STEP_EVENT = /^onboarding_step_[a-z_]{1,30}$/;
+
+/** Navigateur intégré d'Instagram ou de Facebook (trafic des pubs Meta). */
+export function isInAppBrowser(): boolean {
+  return typeof navigator !== "undefined" && /Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent);
+}
 
 function bumpFunnel(event: string) {
-  if (!FUNNEL.has(event) || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) return;
+  if ((!FUNNEL.has(event) && !STEP_EVENT.test(event)) || !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) return;
   const key = `hormyx.compte.${event}`;
   try {
     if (sessionStorage.getItem(key)) return;

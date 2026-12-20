@@ -5,7 +5,7 @@ import { Button } from "../components/Button";
 import { track } from "../lib/analytics";
 import type { Answers } from "../lib/plan";
 import { loadOnboarding, saveOnboarding, type OnboardingState } from "../lib/storage";
-import { BLOCKS, STEPS, resolve, type Step } from "./steps";
+import { BLOCKS, resolve, visibleSteps, type Step } from "./steps";
 import {
   AgePicker,
   ConsentField,
@@ -39,6 +39,7 @@ function isValid(step: Step, a: Answers): boolean {
 export default function Onboarding() {
   const navigate = useNavigate();
   const [state, setState] = useState<OnboardingState>(() => loadOnboarding());
+  const STEPS = useMemo(() => visibleSteps(Boolean(state.ageFromLanding)), [state.ageFromLanding]);
   const index = Math.max(0, STEPS.findIndex((s) => s.id === state.stepId));
   const step = STEPS[index];
   const a = state.answers;
@@ -90,7 +91,7 @@ export default function Onboarding() {
     navigate("/plan", { replace: true });
   }, [navigate]);
 
-  const progress = useMemo(() => (index + 1) / STEPS.length, [index]);
+  const progress = useMemo(() => (index + 1) / STEPS.length, [index, STEPS.length]);
   const title = resolve(step.title, a);
   const subtitle = resolve(step.subtitle, a);
   const valid = isValid(step, a);

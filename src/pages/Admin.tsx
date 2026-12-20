@@ -5,6 +5,25 @@ import { Button } from "../components/Button";
 import { Loading } from "../components/Loading";
 import { Logo } from "../components/Logo";
 import { supabase } from "../lib/supabase";
+import { STEPS } from "../onboarding/steps";
+
+/** Libellés courts des étapes du bilan, dans l'ordre réel du questionnaire. */
+const STEP_LABELS: Record<string, string> = {
+  age: "Âge (si pas choisi sur l'accueil)",
+  objectif: "Objectif",
+  activite: "Activité physique",
+  temps: "Temps par jour",
+  alimentation: "Alimentation",
+  consentement: "Consentement santé",
+  regles: "Cycle",
+  gene: "Ce qui gêne",
+  info_volonte: "Écran « pas votre volonté »",
+  sommeil: "Sommeil",
+  grignotage: "Fringales",
+  mensurations: "Taille et poids",
+  prenom: "Prénom",
+  projection: "Projection",
+};
 
 /**
  * /admin : tableau de bord protégé (table public.admins + fonction admin_stats côté serveur).
@@ -247,6 +266,43 @@ export default function Admin() {
                 <td className="py-2.5 text-right tabular-nums text-muted">{i === 0 ? "" : pct(n(k), n(all[i - 1][0]))}</td>
               </tr>
             ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="mt-6 rounded-[20px] bg-surface p-5 shadow-soft">
+        <h2 className="text-[19px] font-extrabold">Abandon par étape du bilan</h2>
+        <p className="mt-1 text-[14px] text-muted">
+          Nombre de personnes qui ont <strong>validé</strong> chaque étape. La ligne où le pourcentage chute est la question à simplifier.
+          {n("landing_view_inapp") > 0 && ` ${pct(n("landing_view_inapp"), n("landing_view"))} des visites viennent du navigateur Instagram / Facebook.`}
+        </p>
+        <table className="mt-3 w-full text-left text-[15px]">
+          <thead>
+            <tr className="border-b border-line text-[13px] text-muted">
+              <th className="py-2 font-semibold">Étape</th>
+              <th className="py-2 text-right font-semibold">Validée</th>
+              <th className="py-2 text-right font-semibold">vs étape précédente</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-b border-line">
+              <td className="py-2.5 font-semibold">Bilan commencé</td>
+              <td className="py-2.5 text-right tabular-nums">{n("onboarding_start")}</td>
+              <td className="py-2.5 text-right tabular-nums text-muted" />
+            </tr>
+            {STEPS.filter((st) => st.kind !== "generating").map((st, i, all) => {
+              const k = `onboarding_step_${st.id}`;
+              // L'âge est souvent sauté (choisi sur l'accueil) : on compare à la dernière étape vraiment comptée.
+              const prevKey = i === 0 ? "onboarding_start" : `onboarding_step_${all[i - 1].id}`;
+              const prev = st.id === "objectif" ? Math.max(n("onboarding_start"), n("onboarding_step_age")) : n(prevKey);
+              return (
+                <tr key={st.id} className="border-b border-line last:border-0">
+                  <td className="py-2.5 font-semibold">{STEP_LABELS[st.id] ?? st.id}</td>
+                  <td className="py-2.5 text-right tabular-nums">{n(k)}</td>
+                  <td className="py-2.5 text-right tabular-nums text-muted">{st.id === "age" ? "" : pct(n(k), prev)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </section>
