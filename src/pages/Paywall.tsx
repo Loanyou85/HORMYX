@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Camera, Check, ChevronDown, Crown, Dumbbell, FileHeart, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Camera, Check, ChevronDown, Dumbbell, FileHeart, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
 import { Orbit } from "../components/Orbit";
 import { PreviewNotice } from "../components/PreviewNotice";
-import { DISCLAIMER, MAX_INCLUS, OFFRES, type Offre } from "../config";
+import { DISCLAIMER, PRICE } from "../config";
 import { track } from "../lib/analytics";
 import { backendReady, setPreviewUnlocked, type MyPlan } from "../lib/access";
 import { callFunction, FunctionError } from "../lib/supabase";
@@ -106,17 +106,6 @@ function LockedVerdict({ duree }: { duree: number }) {
 export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | null; prenom: string; onUnlocked?: () => Promise<void> }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [offre, setOffre] = useState<Offre>(() => {
-    if (params.get("offre") === "max") return "max";
-    try {
-      return localStorage.getItem("hormyx.offre") === "max" ? "max" : "mensuel";
-    } catch {
-      return "mensuel";
-    }
-  });
-  const o = OFFRES[offre];
-  const max = offre === "max";
-  const trial = max ? 0 : TRIAL_DAYS;
   const [renonciation, setRenonciation] = useState(false);
   const [needConsent, setNeedConsent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -148,12 +137,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
     }
     setError("");
     setErrorCode("");
-    track("checkout_start", { offre, value: o.value });
-    try {
-      localStorage.setItem("hormyx.offre", offre);
-    } catch {
-      /* sans importance */
-    }
+    track("checkout_start");
     if (!backendReady) {
       // Mode aperçu : pas de Stripe configuré, on simule le paiement pour tester le tunnel.
       setPreviewUnlocked(true);
@@ -163,14 +147,9 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
     }
     setLoading(true);
     try {
-      const res = await callFunction<{ url?: string; alreadySubscribed?: boolean; offre?: string }>("create-checkout-session", { renonciation: true, offre });
+      const res = await callFunction<{ url?: string; alreadySubscribed?: boolean }>("create-checkout-session", { renonciation: true });
       if (res.alreadySubscribed) navigate("/app", { replace: true });
-      else if (res.url && max && res.offre !== "max") {
-        // Fonction serveur pas à jour : elle ignorerait le choix Max. On ne part pas vers le mauvais prix.
-        setError("L'offre Max n'est pas encore disponible. Réessayez un peu plus tard.");
-        setErrorCode("fonction_pas_a_jour_create-checkout-session");
-        setLoading(false);
-      } else if (res.url) window.location.assign(res.url);
+      else if (res.url) window.location.assign(res.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Paiement momentanément indisponible");
       setErrorCode(e instanceof FunctionError ? e.code : "");
@@ -227,69 +206,15 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
           </ul>
         </section>
 
-        <section className="mt-7" aria-labelledby="offres-titre">
-          <h2 id="offres-titre" className="text-[20px] font-extrabold">Choisissez votre formule</h2>
-          <div role="radiogroup" aria-labelledby="offres-titre" className="mt-3 space-y-3">
-            {(["mensuel", "max"] as const).map((id) => {
-              const of = OFFRES[id];
-              const on = offre === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    setOffre(id);
-                    setRenonciation(false);
-                    setNeedConsent(false);
-                  }}
-                  className={`flex w-full items-start gap-3 rounded-[20px] border-2 p-4 text-left transition-colors ${on ? "border-cta bg-surface shadow-soft" : "border-line bg-surface/70"}`}
-                >
-                  <span className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-cta bg-cta text-white" : "border-muted/50"}`}>
-                    {on && <Check size={14} strokeWidth={3.5} />}
-                  </span>
-                  <span className="flex-1">
-                    <span className="flex items-center gap-2 text-[17px] font-extrabold">
-                      {id === "max" && <Crown size={18} className="text-[#ff8c2e]" />}
-                      {of.nom}
-                    </span>
-                    <span className="mt-0.5 block text-[14px] leading-snug text-muted">
-                      {id === "max" ? "Le programme + un coach personnel chez vous, tous les jours" : "Le programme complet dans l'app"}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[20px] font-extrabold leading-none">{of.amount} €</span>
-                    <span className="text-[13px] font-semibold text-muted">{of.unit}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section ref={payRef} id="paiement" className="mt-5 scroll-mt-6 rounded-[24px] border-2 border-cta bg-surface p-5">
-          {trial > 0 && (
-            <p className="mb-2 inline-flex rounded-full bg-blush px-3 py-1 text-[13px] font-bold text-cta">{trial} jours d'essai gratuit</p>
+        <section ref={payRef} id="paiement" className="mt-7 scroll-mt-6 rounded-[24px] border-2 border-cta bg-surface p-5">
+          {TRIAL_DAYS > 0 && (
+            <p className="mb-2 inline-flex rounded-full bg-blush px-3 py-1 text-[13px] font-bold text-cta">{TRIAL_DAYS} jours d'essai gratuit</p>
           )}
-          {max && <p className="mb-1 text-[14px] font-bold uppercase tracking-[0.08em] text-cta">{o.nom}</p>}
           <p className="flex items-baseline gap-2">
-            <span className="text-[42px] font-extrabold leading-none">{o.amount} €</span>
-            <span className="text-[17px] font-semibold text-muted">{o.unit}</span>
+            <span className="text-[42px] font-extrabold leading-none">{PRICE.amount} €</span>
+            <span className="text-[17px] font-semibold text-muted">/ mois</span>
           </p>
-          {max ? (
-            <ul className="mt-3 space-y-1.5">
-              {MAX_INCLUS.map((i) => (
-                <li key={i} className="flex items-start gap-2 text-[15px] font-semibold">
-                  <Check size={18} className="mt-0.5 shrink-0 text-cta" strokeWidth={2.5} />
-                  {i}
-                </li>
-              ))}
-              <li className="text-[14px] text-muted">Sans engagement · Résiliable en 1 clic</li>
-            </ul>
-          ) : (
-            <p className="mt-1.5 text-[15px] font-semibold">Soit {parJour} € par jour · Sans engagement · Résiliable en 1 clic</p>
-          )}
+          <p className="mt-1.5 text-[15px] font-semibold">Soit {parJour} € par jour · Sans engagement · Résiliable en 1 clic</p>
 
           <label
             ref={consentRef}
@@ -305,25 +230,23 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
               className="mt-0.5 size-5 shrink-0 accent-[#D81B7F]"
             />
             <span>
-              {max
-                ? "Je demande que mon accompagnement commence avant la fin du délai de rétractation de 14 jours. Si je me rétracte, je paierai les journées déjà effectuées."
-                : "Je demande l'accès immédiat à mon programme et je reconnais perdre mon droit de rétractation de 14 jours dès cet accès."}
+              Je demande l'accès immédiat à mon programme et je reconnais perdre mon droit de rétractation de 14 jours
+              dès cet accès.
             </span>
           </label>
           {needConsent && !renonciation && (
             <p className="mt-2 text-[14px] font-semibold text-[#b3261e]" role="alert">
-              {max ? "Cochez cette case pour démarrer votre accompagnement." : "Cochez cette case pour accéder immédiatement à votre plan."}
+              Cochez cette case pour accéder immédiatement à votre plan.
             </p>
           )}
 
           <Button block arrow className="mt-5 h-16 text-[18px]" onClick={pay} disabled={loading}>
-            {loading ? "Ouverture du paiement…" : max ? "Choisir HORMYX Max" : trial > 0 ? "Essayer gratuitement" : "Débloquer mon plan"}
+            {loading ? "Ouverture du paiement…" : TRIAL_DAYS > 0 ? "Essayer gratuitement" : "Débloquer mon plan"}
           </Button>
           <p className="mt-3 text-center text-[13px] leading-snug text-muted">
-            {trial > 0
-              ? `0 € aujourd'hui, puis ${o.amount} € par mois à partir du ${trial + 1}e jour.`
-              : `Prélèvement de ${o.amount} € aujourd'hui, puis ${o.rythme}.`}{" "}
-            {max && "Nous vous contactons après le paiement pour organiser la venue de votre coach. "}
+            {TRIAL_DAYS > 0
+              ? `0 € aujourd'hui, puis ${PRICE.amount} € par mois à partir du ${TRIAL_DAYS + 1}e jour.`
+              : `Prélèvement de ${PRICE.amount} € aujourd'hui, puis chaque mois.`}{" "}
             Résiliez quand vous voulez depuis votre profil. En continuant, vous acceptez les{" "}
             <Link to="/legal/cgv" target="_blank" className="font-semibold underline">
               CGV
@@ -376,8 +299,8 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
       >
         <div className="mx-auto flex max-w-md items-center gap-3">
           <div className="shrink-0">
-            <p className="text-[18px] font-extrabold leading-none">{o.amount} €</p>
-            <p className="text-[12px] font-semibold text-muted">{o.unit}</p>
+            <p className="text-[18px] font-extrabold leading-none">{PRICE.amount} €</p>
+            <p className="text-[12px] font-semibold text-muted">/ mois</p>
           </div>
           <button
             type="button"
@@ -385,7 +308,7 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
             onClick={() => payRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
             className="bg-cta-gradient flex h-13 min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[16px] font-bold text-white shadow-[0_8px_22px_-10px_rgb(238_15_140/.6)]"
           >
-            {max ? "Choisir HORMYX Max" : trial > 0 ? "Essayer gratuitement" : "Débloquer mon plan"} <ArrowRight size={18} strokeWidth={2.5} />
+            {TRIAL_DAYS > 0 ? "Essayer gratuitement" : "Débloquer mon plan"} <ArrowRight size={18} strokeWidth={2.5} />
           </button>
         </div>
       </div>

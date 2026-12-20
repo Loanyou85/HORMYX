@@ -45,7 +45,6 @@ Les analytics ne se chargent qu'après accord dans le bandeau cookies ; s'ils so
 |---|---|---|---|
 | `STRIPE_SECRET_KEY` | **oui** | `sk_test_…` pendant les tests, puis `sk_live_…` | Stripe → Développeurs → Clés API → Clé secrète |
 | `STRIPE_PRICE_ID` | **oui** | `price_…` (le prix 12,99 € mensuel, **pas** l'id produit `prod_…`) | Stripe → Catalogue de produits → HORMYX → section Tarifs → ⋯ → Copier l'ID |
-| `STRIPE_PRICE_ID_MAX` | pour l'offre Max | `price_…` du prix HORMYX Max (300 € par jour) | Stripe → Catalogue de produits → HORMYX Max → section Tarifs → ⋯ → Copier l'ID. Sans ce secret, choisir Max affiche le code `secret_manquant_STRIPE_PRICE_ID_MAX` |
 | `STRIPE_WEBHOOK_SECRET` | **oui** | `whsec_…` | Stripe → Développeurs → Webhooks → votre destination → Secret de signature → Afficher |
 | `SITE_URL` | **oui** | l'adresse du site **sans `/` à la fin**, ex. `https://hormyx.vercel.app` puis `https://hormyx.fr` | Vercel → votre projet → Domains |
 | `ALLOWED_ORIGINS` | conseillé | toutes les adresses d'où le site est ouvert, séparées par des virgules, sans espace ni `/` final : `https://hormyx.fr,https://www.hormyx.fr,https://hormyx.vercel.app` | Vercel → Domains. Si absente : seule `SITE_URL` est autorisée |

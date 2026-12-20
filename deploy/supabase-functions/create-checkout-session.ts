@@ -94,7 +94,6 @@ Deno.serve(async (req) => {
     if (body.renonciation !== true) return json(req, {
       error: "Renonciation au droit de r\xE9tractation requise"
     }, 400);
-    const max = body.offre === "max";
     const user = await getUser(req);
     const site = env("SITE_URL");
     let customer;
@@ -108,35 +107,15 @@ Deno.serve(async (req) => {
       const { data } = await admin.from("customers").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
       customer = data?.stripe_customer_id;
     }
-    const trialDays = max ? 0 : Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
-    const offre = max ? "max" : "mensuel";
-    const priceId = env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID");
-    if (max) {
-      const price = await stripe.prices.retrieve(priceId);
-      if (price.unit_amount !== 3e4 || price.currency !== "eur" || price.recurring?.interval !== "day") {
-        const vu = `${(price.unit_amount ?? 0) / 100}_${price.currency}_${price.recurring?.interval ?? "unique"}`;
-        console.error("create-checkout-session : STRIPE_PRICE_ID_MAX ne pointe pas vers 300 \u20AC par jour", vu);
-        return json(req, {
-          error: "Offre Max mal configur\xE9e",
-          code: `prix_max_incorrect_${vu}`
-        }, 500);
-      }
-    }
+    const trialDays = Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [
         {
-          price: priceId,
+          price: env("STRIPE_PRICE_ID"),
           quantity: 1
         }
       ],
-      // Max : le coach vient à domicile, il faut l'adresse et un téléphone.
-      ...max ? {
-        billing_address_collection: "required",
-        phone_number_collection: {
-          enabled: true
-        }
-      } : {},
       success_url: `${site}/merci?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${site}/plan?paiement=annule`,
       locale: "fr",
@@ -147,18 +126,12 @@ Deno.serve(async (req) => {
       } : {},
       client_reference_id: user?.id,
       metadata: user ? {
-        user_id: user.id,
-        offre
-      } : {
-        offre
-      },
+        user_id: user.id
+      } : {},
       subscription_data: {
         metadata: user ? {
-          user_id: user.id,
-          offre
-        } : {
-          offre
-        },
+          user_id: user.id
+        } : {},
         ...trialDays > 0 ? {
           trial_period_days: trialDays
         } : {}
@@ -166,7 +139,7 @@ Deno.serve(async (req) => {
       allow_promotion_codes: Deno.env.get("STRIPE_ALLOW_PROMO") === "true",
       custom_text: {
         submit: {
-          message: max ? "HORMYX Max : pr\xE9l\xE8vement de 300 \u20AC aujourd'hui, puis chaque jour. R\xE9siliable \xE0 tout moment depuis votre profil. Nous vous contactons pour organiser la venue de votre coach." : trialDays > 0 ? `Essai gratuit de ${trialDays} jours, puis 12,99 \u20AC par mois. R\xE9siliable \xE0 tout moment depuis votre profil.` : "Pr\xE9l\xE8vement de 12,99 \u20AC aujourd'hui, puis chaque mois. R\xE9siliable \xE0 tout moment depuis votre profil."
+          message: trialDays > 0 ? `Essai gratuit de ${trialDays} jours, puis 12,99 \u20AC par mois. R\xE9siliable \xE0 tout moment depuis votre profil.` : "Pr\xE9l\xE8vement de 12,99 \u20AC aujourd'hui, puis chaque mois. R\xE9siliable \xE0 tout moment depuis votre profil."
         }
       }
     });
@@ -177,8 +150,7 @@ Deno.serve(async (req) => {
       stripe_session_id: session.id
     });
     return json(req, {
-      url: session.url,
-      offre
+      url: session.url
     });
   } catch (e) {
     console.error("create-checkout-session", diagnose(e), e);

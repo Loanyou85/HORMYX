@@ -21,11 +21,10 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
     sections: [
       ["Objet", "HORMYX est un programme de bien-être numérique accessible par abonnement mensuel. Il ne constitue pas un avis médical."],
       ["Prix et paiement", "L'abonnement coûte 12,99 € TTC par mois, prélevé à la souscription puis chaque mois à la même date, par Stripe."],
-      ["Offre HORMYX Max", "L'offre HORMYX Max comprend le programme HORMYX et un coach personnel qui se déplace au domicile de l'abonnée chaque jour. Elle coûte 300 € TTC par jour, prélevés à la souscription puis chaque jour, par Stripe. L'adresse et le téléphone saisis lors du paiement servent uniquement à organiser les venues du coach. [Zone desservie, horaires et durée des venues à compléter.]"],
       ["Compte", "Le compte est créé automatiquement à partir de l'adresse email saisie lors du paiement. La connexion se fait par un code à usage unique envoyé à cette adresse."],
       ["Durée et résiliation", "L'abonnement est sans engagement. Il peut être résilié à tout moment depuis le profil ; l'accès reste ouvert jusqu'à la fin de la période payée."],
       ["Pause", "Au lieu de résilier, l'abonnée peut mettre son abonnement en pause pendant un mois depuis le profil : aucun prélèvement pendant la pause, accès à l'app suspendu, données conservées. L'abonnement reprend automatiquement au bout d'un mois, ou plus tôt à sa demande."],
-      ["Droit de rétractation", "Le contenu numérique étant fourni immédiatement, l'abonnée qui demande l'accès immédiat et reconnaît perdre son droit de rétractation (art. L221-28 du Code de la consommation) ne peut plus l'exercer une fois l'accès commencé. Cet accord est enregistré avec sa date, et confirmé par l'email de reçu de paiement. Pour l'offre HORMYX Max, l'abonnée demande que l'accompagnement commence avant la fin du délai de rétractation de 14 jours (art. L221-25 du Code de la consommation) : si elle se rétracte dans ce délai, elle paie les journées déjà effectuées."],
+      ["Droit de rétractation", "Le contenu numérique étant fourni immédiatement, l'abonnée qui demande l'accès immédiat et reconnaît perdre son droit de rétractation (art. L221-28 du Code de la consommation) ne peut plus l'exercer une fois l'accès commencé. Cet accord est enregistré avec sa date, et confirmé par l'email de reçu de paiement."],
       ["Médiation", "[Coordonnées du médiateur de la consommation.]"],
     ],
   },

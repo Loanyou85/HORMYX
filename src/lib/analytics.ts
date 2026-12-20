@@ -163,7 +163,7 @@ export function track(event: EventName, props: Props = {}) {
   const c = getConsent();
   if (c?.mesure && posthog) posthog.capture(event, props);
   if (c?.publicite && AD_EVENTS.has(event)) {
-    const value = event === "purchase" ? { value: typeof props.value === "number" ? props.value : 12.99, currency: "EUR" } : undefined;
+    const value = event === "purchase" ? { value: 12.99, currency: "EUR" } : undefined;
     const meta = META_STANDARD[event];
     if (window.fbq) meta ? window.fbq("track", meta, value) : window.fbq("trackCustom", event);
     if (window.ttq) window.ttq.track(TIKTOK_STANDARD[event] ?? event, value);

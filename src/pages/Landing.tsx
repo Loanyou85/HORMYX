@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   Clock,
-  Crown,
   CircleOff,
   Dumbbell,
   Pill,
@@ -22,7 +21,7 @@ import { Orbit } from "../components/Orbit";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { CheckinScreen, CoachScreen, ReportScreen, ScanScreen, TodayScreen, WorkoutScreen } from "../components/mockups/Screens";
 import { Footer } from "../components/Footer";
-import { MAX_INCLUS, OFFRES, PRICE, REVIEWS, TRUST_ITEMS } from "../config";
+import { PRICE, REVIEWS, TRUST_ITEMS } from "../config";
 import { track } from "../lib/analytics";
 
 const CTA = "/bilan";
@@ -460,16 +459,6 @@ function Reviews() {
   );
 }
 
-/** Retient la formule vue sur l'accueil : la page de paiement la présélectionne après le bilan. */
-function chooseOffre(offre: "mensuel" | "max") {
-  track("landing_cta", { source: `prix_${offre}` });
-  try {
-    localStorage.setItem("hormyx.offre", offre);
-  } catch {
-    /* sans importance */
-  }
-}
-
 function Pricing() {
   const inclus = [
     "Votre plan personnalisé, ajustable à tout moment",
@@ -484,7 +473,7 @@ function Pricing() {
       <Orbit className="absolute -right-32 top-10 w-[460px]" opacity={0.15} />
       <Container className="relative">
         <div className="mx-auto max-w-md rounded-[28px] bg-surface p-8 shadow-soft">
-          <Eyebrow>Abonnement</Eyebrow>
+          <Eyebrow>Un seul abonnement</Eyebrow>
           <p className="mt-4 flex items-baseline gap-2">
             <span className="text-[52px] font-extrabold leading-none">{PRICE.amount} €</span>
             <span className="text-[18px] font-semibold text-muted">/ mois</span>
@@ -498,39 +487,9 @@ function Pricing() {
               </li>
             ))}
           </ul>
-          <ButtonLink to={CTA} block arrow className="mt-8" onClick={() => chooseOffre("mensuel")}>
+          <ButtonLink to={CTA} block arrow className="mt-8">
             Faire mon bilan
           </ButtonLink>
-        </div>
-
-        <div className="relative mx-auto mt-6 max-w-md overflow-hidden rounded-[28px] bg-[#24142a] p-8 text-white shadow-[0_24px_60px_-28px_rgb(36_20_42/.8)]">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 size-56 rounded-full bg-[#ee0f8c] opacity-40 blur-[70px]" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-16 size-56 rounded-full bg-[#ff8c2e] opacity-30 blur-[70px]" />
-          <div className="relative">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[13px] font-bold uppercase tracking-[0.08em] ring-1 ring-white/20">
-              <Crown size={15} className="text-[#ff9d4d]" /> {OFFRES.max.nom}
-            </p>
-            <p className="mt-4 flex items-baseline gap-2">
-              <span className="text-[52px] font-extrabold leading-none">{OFFRES.max.amount} €</span>
-              <span className="text-[18px] font-semibold text-white/70">{OFFRES.max.unit}</span>
-            </p>
-            <p className="mt-2 text-[16px] font-semibold text-white/85">Sans engagement · Résiliable en 1 clic</p>
-            <ul className="mt-6 space-y-3">
-              {MAX_INCLUS.map((i) => (
-                <li key={i} className="flex items-start gap-3 text-[16px]">
-                  <Check size={20} className="mt-0.5 shrink-0 text-[#ff9d4d]" strokeWidth={2.5} />
-                  {i}
-                </li>
-              ))}
-            </ul>
-            <Link
-              to={CTA}
-              onClick={() => chooseOffre("max")}
-              className="mt-8 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-[17px] font-bold text-[#B8146B] hover:bg-[#FFF8F5]"
-            >
-              Faire mon bilan <ArrowRight size={19} strokeWidth={2.5} />
-            </Link>
-          </div>
         </div>
       </Container>
     </section>
