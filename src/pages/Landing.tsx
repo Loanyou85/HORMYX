@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -80,18 +80,6 @@ function Header() {
   );
 }
 
-function Sticker({ className, rot, delay = "0s" }: { className: string; rot: number; delay?: string }) {
-  return (
-    <img
-      src="/logo.png"
-      alt=""
-      aria-hidden="true"
-      className={`animate-float pointer-events-none absolute rounded-[24%] shadow-[0_18px_40px_-14px_rgb(43_26_46/.35)] ${className}`}
-      style={{ ["--hx-rot" as string]: `${rot}deg`, animationDelay: delay }}
-    />
-  );
-}
-
 /** Tranches d'âge du premier écran : un tap pré-remplit l'âge et ouvre le bilan (l'âge n'est pas une donnée de santé). */
 const AGE_RANGES = [
   { label: "40-44 ans", age: 42 },
@@ -127,7 +115,7 @@ function QuizStart({ source, className = "mt-5" }: { source: string; className?:
           <Clock size={15} /> 2 min
         </span>
       </p>
-      <h2 className="mt-1.5 text-[22px] font-extrabold leading-tight sm:text-[28px]">Pour commencer, quel âge avez-vous ?</h2>
+      <h2 className="mt-1.5 text-[22px] font-extrabold leading-tight sm:text-[28px]">Pour commencer, quel âge avez-vous ?</h2>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {AGE_RANGES.map((r, i) => (
           <button
@@ -159,6 +147,45 @@ function MidCta({ source, children }: { source: string; children: ReactNode }) {
   );
 }
 
+/** Ce qui gêne le plus à cet âge : défile dans le titre pour que chacune s'y reconnaisse. */
+const PAINS = ["Du ventre en plus\u00a0?", "Nuits agitées\u00a0?", "Bouffées de chaleur\u00a0?", "Fatigue dès 15\u00a0h\u00a0?", "Fringales du soir\u00a0?", "Des kilos en plus\u00a0?"];
+
+function RotatingPain() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => setI((n) => (n + 1) % PAINS.length), 2200);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <span className="grid" aria-hidden="true">
+      {PAINS.map((p, k) => (
+        <span
+          key={p}
+          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[66px] lg:text-[80px] transition-[opacity,transform] duration-500 ${k === i ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
+        >
+          {p}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function FloatChip({ className, icon: Icon, children, delay = "0s" }: { className: string; icon: typeof Clock; children: ReactNode; delay?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-float absolute z-10 flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-left text-[13px] font-bold leading-tight text-[#2B1A2E] shadow-[0_18px_40px_-12px_rgb(0_0_0/.45)] sm:text-[15px] ${className}`}
+      style={{ animationDelay: delay }}
+    >
+      <span className="bg-cta-gradient grid size-8 shrink-0 place-items-center rounded-xl text-white">
+        <Icon size={17} />
+      </span>
+      {children}
+    </div>
+  );
+}
+
 function Hero() {
   const facts = [
     { icon: Clock, t: "Bilan en 2 minutes" },
@@ -166,44 +193,57 @@ function Hero() {
     { icon: ShieldCheck, t: "Résiliable en 1 clic" },
   ];
   return (
-    <section className="relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-full bg-[radial-gradient(ellipse_80%_45%_at_50%_30%,rgb(238_15_140/.14),rgb(255_140_46/.07)_45%,transparent_75%)]"
-      />
-      <Container className="relative pt-5 text-center sm:pt-20">
-        <Sticker className="hidden sm:left-[3%] sm:top-[150px] sm:block sm:w-28 lg:left-[6%]" rot={-12} />
-        <Sticker className="hidden sm:right-[4%] sm:top-[175px] sm:block sm:w-20 lg:right-[8%]" rot={11} delay="-3s" />
+    <section className="relative -mt-[76px] overflow-hidden rounded-b-[36px] bg-[#24142a] pt-[76px] text-white sm:-mt-[88px] sm:rounded-b-[56px] sm:pt-[88px]">
+      {/* Halos de couleur de la marque */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div className="absolute -left-24 top-10 size-[340px] rounded-full bg-[#ee0f8c] opacity-45 blur-[90px] sm:size-[520px]" />
+        <div className="absolute -right-28 top-[260px] size-[300px] rounded-full bg-[#ff8c2e] opacity-35 blur-[90px] sm:size-[480px]" />
+        <div className="absolute bottom-0 left-1/2 size-[380px] -translate-x-1/2 rounded-full bg-[#d81b7f] opacity-30 blur-[110px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/.07)_1px,transparent_1px)] [background-size:22px_22px]" />
+      </div>
 
-        <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-bold text-cta shadow-soft ring-1 ring-line sm:text-[14px]">
+      <Container className="relative pt-6 text-center sm:pt-16">
+        <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-[13px] font-bold text-white ring-1 ring-white/20 backdrop-blur sm:text-[14px]">
           <span className="bg-brand size-2 rounded-full" aria-hidden="true" />
           Périménopause et ménopause, de 40 à 65 ans
         </p>
-        <h1 className="animate-fade-up mx-auto mt-4 max-w-4xl text-[38px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[68px] lg:text-[82px]">
-          Votre corps a changé.
-          <br />
-          <span className="bg-cta-gradient bg-clip-text text-transparent">Votre plan aussi.</span>
+        <h1 className="animate-fade-up mx-auto mt-4 max-w-4xl text-[36px] font-extrabold leading-[1.05] tracking-[-0.035em] sm:mt-6 sm:text-[66px] lg:text-[80px]">
+          <span className="sr-only">Du ventre en plus, nuits agitées, bouffées de chaleur, fatigue ? </span>
+          <RotatingPain />
+          <span className="mt-1 block">Ce n'est pas votre volonté.</span>
         </h1>
-        <p className="mx-auto mt-3 max-w-2xl text-[17px] leading-snug text-ink/75 sm:mt-5 sm:text-[21px] sm:leading-relaxed">
-          Quoi manger et quels mouvements faire pour <strong className="font-bold text-ink">garder votre muscle</strong> et{" "}
-          <strong className="font-bold text-ink">maîtriser votre ventre</strong>.<span className="hidden sm:inline"> 3 gestes par jour, 15 minutes.</span>
+        <p className="mx-auto mt-3 max-w-2xl text-[17px] leading-snug text-white/80 sm:mt-5 sm:text-[21px] sm:leading-relaxed">
+          Votre corps a changé avec les hormones. Votre plan doit changer aussi :{" "}
+          <strong className="font-bold text-white">quoi manger, quels mouvements</strong>, 15 minutes par jour.
         </p>
 
-        <QuizStart source="hero" />
+        <QuizStart source="hero" className="mt-6 text-ink" />
 
-        <ul className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-[15px] font-medium text-ink/80 sm:text-[17px]">
-          {facts.map((f, i) => (
-            <li key={f.t} className="flex items-center gap-5">
-              {i > 0 && <span className="hidden h-5 w-px bg-ink/15 sm:block" aria-hidden="true" />}
-              <span className="inline-flex items-center gap-2">
-                <f.icon size={19} className="text-cta" />
-                {f.t}
-              </span>
+        <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[15px] font-semibold text-white/85 sm:text-[17px]">
+          {facts.map((f) => (
+            <li key={f.t} className="inline-flex items-center gap-2">
+              <f.icon size={18} className="text-[#ff9d4d]" />
+              {f.t}
             </li>
           ))}
         </ul>
-        <div className="relative mt-12 pb-16 sm:mt-16 sm:pb-24">
-          <PhoneFrame>
+
+        <div className="relative mx-auto mt-12 max-w-[420px] pb-14 sm:mt-16 sm:pb-20">
+          <FloatChip icon={Dumbbell} className="-left-1 top-16 sm:-left-16">
+            Plan adapté
+            <br />à votre âge
+          </FloatChip>
+          <FloatChip icon={Clock} className="-right-1 top-[230px] sm:-right-14" delay="-2s">
+            15 min
+            <br />
+            par jour
+          </FloatChip>
+          <FloatChip icon={Check} className="-left-1 bottom-28 sm:-left-12" delay="-4s">
+            À la maison,
+            <br />
+            sans matériel
+          </FloatChip>
+          <PhoneFrame className="ring-1 ring-white/15 shadow-[0_40px_90px_-20px_rgb(0_0_0/.6)]">
             <TodayScreen />
           </PhoneFrame>
         </div>
@@ -251,7 +291,7 @@ function Problem() {
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <Eyebrow>Ce qui change après 40 ans</Eyebrow>
-          <h2 className="mt-4 text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[50px]">Ce n'est pas votre volonté.</h2>
+          <h2 className="mt-4 text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[50px]">Votre corps ne suit plus les mêmes règles.</h2>
           <p className="mt-4 text-[18px] text-muted">C'est votre corps qui fonctionne différemment. Il lui faut un plan différent.</p>
         </div>
         <div className="mt-12 grid gap-5 md:grid-cols-3">
