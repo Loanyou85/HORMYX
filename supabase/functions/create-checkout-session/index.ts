@@ -1,5 +1,7 @@
 /**
- * Crée la session Stripe Checkout (abonnement mensuel).
+ * Crée la session Stripe Checkout : abonnement mensuel, ou offre Max
+ * (programme + coach personnel à domicile, facturée chaque jour).
+ * Le prix est choisi ici à partir du nom de l'offre : jamais un identifiant envoyé par le navigateur.
  * Appelable SANS compte : le tunnel va du questionnaire au paiement sans
  * étape d'inscription (le compte est créé après paiement avec l'email Stripe).
  * Si l'utilisatrice est connectée (réabonnement), son client Stripe est réutilisé.
@@ -13,6 +15,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     if (body.renonciation !== true) return json(req, { error: "Renonciation au droit de rétractation requise" }, 400);
+    const max = body.offre === "max";
 
     const user = await getUser(req);
     const site = env("SITE_URL");
@@ -24,26 +27,31 @@ Deno.serve(async (req) => {
       customer = data?.stripe_customer_id;
     }
 
-    const trialDays = Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
+    const trialDays = max ? 0 : Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
+    const offre = max ? "max" : "mensuel";
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price: env("STRIPE_PRICE_ID"), quantity: 1 }],
+      line_items: [{ price: env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID"), quantity: 1 }],
+      // Max : le coach vient à domicile, il faut l'adresse et un téléphone.
+      ...(max ? { billing_address_collection: "required" as const, phone_number_collection: { enabled: true } } : {}),
       success_url: `${site}/merci?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${site}/plan?paiement=annule`,
       locale: "fr",
       ...(customer ? { customer } : user?.email ? { customer_email: user.email } : {}),
       client_reference_id: user?.id,
-      metadata: user ? { user_id: user.id } : {},
+      metadata: user ? { user_id: user.id, offre } : { offre },
       subscription_data: {
-        metadata: user ? { user_id: user.id } : {},
+        metadata: user ? { user_id: user.id, offre } : { offre },
         ...(trialDays > 0 ? { trial_period_days: trialDays } : {}),
       },
       allow_promotion_codes: Deno.env.get("STRIPE_ALLOW_PROMO") === "true",
       custom_text: {
         submit: {
-          message: trialDays > 0
-            ? `Essai gratuit de ${trialDays} jours, puis 12,99 € par mois. Résiliable à tout moment depuis votre profil.`
-            : "Prélèvement de 12,99 € aujourd'hui, puis chaque mois. Résiliable à tout moment depuis votre profil.",
+          message: max
+            ? "HORMYX Max : prélèvement de 300 € aujourd'hui, puis chaque jour. Résiliable à tout moment depuis votre profil. Nous vous contactons pour organiser la venue de votre coach."
+            : trialDays > 0
+              ? `Essai gratuit de ${trialDays} jours, puis 12,99 € par mois. Résiliable à tout moment depuis votre profil.`
+              : "Prélèvement de 12,99 € aujourd'hui, puis chaque mois. Résiliable à tout moment depuis votre profil.",
         },
       },
     });

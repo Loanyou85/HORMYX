@@ -94,6 +94,7 @@ Deno.serve(async (req) => {
     if (body.renonciation !== true) return json(req, {
       error: "Renonciation au droit de r\xE9tractation requise"
     }, 400);
+    const max = body.offre === "max";
     const user = await getUser(req);
     const site = env("SITE_URL");
     let customer;
@@ -107,15 +108,23 @@ Deno.serve(async (req) => {
       const { data } = await admin.from("customers").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
       customer = data?.stripe_customer_id;
     }
-    const trialDays = Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
+    const trialDays = max ? 0 : Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
+    const offre = max ? "max" : "mensuel";
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [
         {
-          price: env("STRIPE_PRICE_ID"),
+          price: env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID"),
           quantity: 1
         }
       ],
+      // Max : le coach vient à domicile, il faut l'adresse et un téléphone.
+      ...max ? {
+        billing_address_collection: "required",
+        phone_number_collection: {
+          enabled: true
+        }
+      } : {},
       success_url: `${site}/merci?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${site}/plan?paiement=annule`,
       locale: "fr",
@@ -126,12 +135,18 @@ Deno.serve(async (req) => {
       } : {},
       client_reference_id: user?.id,
       metadata: user ? {
-        user_id: user.id
-      } : {},
+        user_id: user.id,
+        offre
+      } : {
+        offre
+      },
       subscription_data: {
         metadata: user ? {
-          user_id: user.id
-        } : {},
+          user_id: user.id,
+          offre
+        } : {
+          offre
+        },
         ...trialDays > 0 ? {
           trial_period_days: trialDays
         } : {}
@@ -139,7 +154,7 @@ Deno.serve(async (req) => {
       allow_promotion_codes: Deno.env.get("STRIPE_ALLOW_PROMO") === "true",
       custom_text: {
         submit: {
-          message: trialDays > 0 ? `Essai gratuit de ${trialDays} jours, puis 12,99 \u20AC par mois. R\xE9siliable \xE0 tout moment depuis votre profil.` : "Pr\xE9l\xE8vement de 12,99 \u20AC aujourd'hui, puis chaque mois. R\xE9siliable \xE0 tout moment depuis votre profil."
+          message: max ? "HORMYX Max : pr\xE9l\xE8vement de 300 \u20AC aujourd'hui, puis chaque jour. R\xE9siliable \xE0 tout moment depuis votre profil. Nous vous contactons pour organiser la venue de votre coach." : trialDays > 0 ? `Essai gratuit de ${trialDays} jours, puis 12,99 \u20AC par mois. R\xE9siliable \xE0 tout moment depuis votre profil.` : "Pr\xE9l\xE8vement de 12,99 \u20AC aujourd'hui, puis chaque mois. R\xE9siliable \xE0 tout moment depuis votre profil."
         }
       }
     });
