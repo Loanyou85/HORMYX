@@ -163,9 +163,14 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
     }
     setLoading(true);
     try {
-      const res = await callFunction<{ url?: string; alreadySubscribed?: boolean }>("create-checkout-session", { renonciation: true, offre });
+      const res = await callFunction<{ url?: string; alreadySubscribed?: boolean; offre?: string }>("create-checkout-session", { renonciation: true, offre });
       if (res.alreadySubscribed) navigate("/app", { replace: true });
-      else if (res.url) window.location.assign(res.url);
+      else if (res.url && max && res.offre !== "max") {
+        // Fonction serveur pas à jour : elle ignorerait le choix Max. On ne part pas vers le mauvais prix.
+        setError("L'offre Max n'est pas encore disponible. Réessayez un peu plus tard.");
+        setErrorCode("fonction_pas_a_jour_create-checkout-session");
+        setLoading(false);
+      } else if (res.url) window.location.assign(res.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Paiement momentanément indisponible");
       setErrorCode(e instanceof FunctionError ? e.code : "");

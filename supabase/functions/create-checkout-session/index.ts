@@ -29,9 +29,20 @@ Deno.serve(async (req) => {
 
     const trialDays = max ? 0 : Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
     const offre = max ? "max" : "mensuel";
+    const priceId = env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID");
+
+    // Garde-fou : l'offre Max ne part jamais vers un autre prix que 300 € par jour.
+    if (max) {
+      const price = await stripe.prices.retrieve(priceId);
+      if (price.unit_amount !== 30000 || price.currency !== "eur" || price.recurring?.interval !== "day") {
+        const vu = `${(price.unit_amount ?? 0) / 100}_${price.currency}_${price.recurring?.interval ?? "unique"}`;
+        console.error("create-checkout-session : STRIPE_PRICE_ID_MAX ne pointe pas vers 300 € par jour", vu);
+        return json(req, { error: "Offre Max mal configurée", code: `prix_max_incorrect_${vu}` }, 500);
+      }
+    }
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price: env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID"), quantity: 1 }],
+      line_items: [{ price: priceId, quantity: 1 }],
       // Max : le coach vient à domicile, il faut l'adresse et un téléphone.
       ...(max ? { billing_address_collection: "required" as const, phone_number_collection: { enabled: true } } : {}),
       success_url: `${site}/merci?session_id={CHECKOUT_SESSION_ID}`,
@@ -64,7 +75,7 @@ Deno.serve(async (req) => {
       stripe_session_id: session.id,
     });
 
-    return json(req, { url: session.url });
+    return json(req, { url: session.url, offre });
   } catch (e) {
     console.error("create-checkout-session", diagnose(e), e);
     return json(req, { error: "Paiement momentanément indisponible", code: diagnose(e) }, 500);

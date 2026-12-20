@@ -110,11 +110,23 @@ Deno.serve(async (req) => {
     }
     const trialDays = max ? 0 : Number(Deno.env.get("STRIPE_TRIAL_DAYS") ?? 0);
     const offre = max ? "max" : "mensuel";
+    const priceId = env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID");
+    if (max) {
+      const price = await stripe.prices.retrieve(priceId);
+      if (price.unit_amount !== 3e4 || price.currency !== "eur" || price.recurring?.interval !== "day") {
+        const vu = `${(price.unit_amount ?? 0) / 100}_${price.currency}_${price.recurring?.interval ?? "unique"}`;
+        console.error("create-checkout-session : STRIPE_PRICE_ID_MAX ne pointe pas vers 300 \u20AC par jour", vu);
+        return json(req, {
+          error: "Offre Max mal configur\xE9e",
+          code: `prix_max_incorrect_${vu}`
+        }, 500);
+      }
+    }
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       line_items: [
         {
-          price: env(max ? "STRIPE_PRICE_ID_MAX" : "STRIPE_PRICE_ID"),
+          price: priceId,
           quantity: 1
         }
       ],
@@ -165,7 +177,8 @@ Deno.serve(async (req) => {
       stripe_session_id: session.id
     });
     return json(req, {
-      url: session.url
+      url: session.url,
+      offre
     });
   } catch (e) {
     console.error("create-checkout-session", diagnose(e), e);
