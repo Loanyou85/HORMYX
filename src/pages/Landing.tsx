@@ -21,8 +21,9 @@ import { Orbit } from "../components/Orbit";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { CheckinScreen, CoachScreen, ReportScreen, ScanScreen, TodayScreen, WorkoutScreen } from "../components/mockups/Screens";
 import { Footer } from "../components/Footer";
-import { PRICE, REVIEWS, TRUST_ITEMS } from "../config";
-import { track } from "../lib/analytics";
+import { FOUNDER, PRICE, REVIEWS, TRUST_ITEMS } from "../config";
+import { QUESTION_COUNT } from "../onboarding/count";
+import { isInAppBrowser, track } from "../lib/analytics";
 
 const CTA = "/bilan";
 
@@ -94,7 +95,8 @@ function preselectAge(age: number) {
   try {
     const s = JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? "null");
     if (s?.completed) return;
-    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ stepId: null, completed: false, ...s, answers: { ...s?.answers, age } }));
+    // ageFromLanding : la question de l'âge ne sera pas reposée dans le bilan.
+    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ stepId: null, completed: false, ...s, ageFromLanding: true, answers: { ...s?.answers, age } }));
   } catch {
     /* stockage indisponible : le bilan démarre normalement */
   }
@@ -130,7 +132,7 @@ function QuizStart({ source, className = "mt-5" }: { source: string; className?:
         ))}
       </div>
       <p className="mt-3 text-center text-[14px] leading-snug text-muted">
-        11 questions simples, puis votre plan : protéines, séances et priorités.
+        {QUESTION_COUNT} questions simples, puis votre plan : protéines, séances et priorités.
       </p>
     </div>
   );
@@ -162,7 +164,10 @@ function RotatingPain() {
       {PAINS.map((p, k) => (
         <span
           key={p}
-          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[66px] lg:text-[80px] transition-[opacity,transform] duration-500 ${k === i ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
+          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[66px] lg:text-[80px] ${
+            // Seule la phrase qui entre est animée : celle qui sort disparaît aussitôt (plus de chevauchement sur mobile).
+            k === i ? "translate-y-0 opacity-100 transition-[opacity,transform] duration-500" : "invisible translate-y-3 opacity-0 transition-none"
+          }`}
         >
           {p}
         </span>
@@ -434,6 +439,28 @@ function NotThis() {
   );
 }
 
+function Founder() {
+  // Masquée tant que FOUNDER n'est pas rempli dans config.ts (une vraie personne, une vraie histoire).
+  if (!FOUNDER) return null;
+  return (
+    <section className="py-20">
+      <Container className="max-w-3xl">
+        <div className="flex flex-col items-center gap-6 rounded-[28px] bg-surface p-7 text-center shadow-soft sm:flex-row sm:p-9 sm:text-left">
+          {FOUNDER.photo && <img src={FOUNDER.photo} alt={FOUNDER.nom} className="size-28 shrink-0 rounded-full object-cover" loading="lazy" />}
+          <div>
+            <Eyebrow>Qui est derrière HORMYX</Eyebrow>
+            <p className="mt-4 text-[18px] leading-relaxed">{FOUNDER.histoire}</p>
+            <p className="mt-4 font-bold">
+              {FOUNDER.nom}
+              <span className="font-semibold text-muted"> · {FOUNDER.role}</span>
+            </p>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 function Reviews() {
   // Masquée tant qu'il n'y a pas de vrais avis (config.ts > REVIEWS).
   if (REVIEWS.length === 0) return null;
@@ -561,6 +588,7 @@ function FinalCta() {
 export default function Landing() {
   useEffect(() => {
     track("landing_view");
+    if (isInAppBrowser()) track("landing_view_inapp");
   }, []);
   return (
     <>
@@ -572,6 +600,7 @@ export default function Landing() {
         <HowItWorks />
         <Features />
         <NotThis />
+        <Founder />
         <Reviews />
         <Pricing />
         <Faq />
