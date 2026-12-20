@@ -34,6 +34,10 @@ function manyOf<T extends string>(v: unknown, allowed: readonly T[], field: stri
   return [...new Set(v.map((x) => oneOf(x, allowed, field)))];
 }
 
+/** Questions retirées du bilan court : absentes chez les nouvelles inscrites, gardées si déjà répondues. */
+const optional = <T>(v: unknown, read: () => T): T | null => (v === null || v === undefined ? null : read());
+const optionalList = <T>(v: unknown, read: () => T[]): T[] => (v === null || v === undefined ? [] : read());
+
 function num(v: unknown, min: number, max: number, field: string): number {
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) throw new ValidationError(`Champ invalide : ${field}`);
   return Math.round(v * 10) / 10;
@@ -56,20 +60,20 @@ export function validateAnswers(input: unknown): Answers {
     consentementSante: true,
     regles: oneOf(a.regles, ENUMS.regles, "regles"),
     gene: manyOf(a.gene, ENUMS.gene, "gene", 3),
-    duree: oneOf(a.duree, ENUMS.duree, "duree"),
-    essaye: manyOf(a.essaye, ENUMS.essaye, "essaye"),
+    duree: optional(a.duree, () => oneOf(a.duree, ENUMS.duree, "duree")),
+    essaye: optionalList(a.essaye, () => manyOf(a.essaye, ENUMS.essaye, "essaye")),
     tailleCm: num(a.tailleCm, 130, 210, "tailleCm"),
     poidsKg: num(a.poidsKg, 35, 220, "poidsKg"),
     tourTailleCm: a.tourTailleCm === null || a.tourTailleCm === undefined ? null : num(a.tourTailleCm, 50, 180, "tourTailleCm"),
     objectif: oneOf(a.objectif, ENUMS.objectif, "objectif"),
     activite: oneOf(a.activite, ENUMS.activite, "activite"),
     renfo: oneOf(a.renfo, ENUMS.renfo, "renfo"),
-    petitDej: oneOf(a.petitDej, ENUMS.petitDej, "petitDej"),
+    petitDej: optional(a.petitDej, () => oneOf(a.petitDej, ENUMS.petitDej, "petitDej")),
     grignotage: oneOf(a.grignotage, ENUMS.grignotage, "grignotage"),
     sommeil: oneOf(a.sommeil, ENUMS.sommeil, "sommeil"),
     alimentation: manyOf(a.alimentation, ENUMS.alimentation, "alimentation"),
     temps: temps as Answers["temps"],
-    frein: manyOf(a.frein, ENUMS.frein, "frein"),
+    frein: optionalList(a.frein, () => manyOf(a.frein, ENUMS.frein, "frein")),
     rappels: { actives: rappels.actives === true, heure },
   };
 }

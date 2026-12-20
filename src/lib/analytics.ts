@@ -11,6 +11,8 @@ import { getConsent, onConsentChange, type Consent } from "./consent";
 export type EventName =
   | "landing_view"
   | "onboarding_start"
+  | "onboarding_start_age"
+  | "landing_cta"
   | `onboarding_step_${string}`
   | "onboarding_complete"
   | "plan_view"

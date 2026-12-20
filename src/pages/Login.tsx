@@ -196,7 +196,7 @@ export default function Login() {
         <p className="mt-8 text-center text-[15px] text-muted">
           Pas encore de plan ?{" "}
           <Link to="/bilan" className="font-semibold text-cta underline">
-            Faire mon bilan gratuit
+            Faire mon bilan
           </Link>
         </p>
         {!backendReady && (

@@ -51,7 +51,7 @@ export function weeklyMeasures(weekly: WeeklyRow[], weeks: string[], baseline?: 
   return weeks.map((week) => {
     const w = weekly.find((x) => x.week === week);
     if (w) return { week, tour: w.tour_taille_cm, poids: w.poids_kg, force: w.force_reps };
-    if (baseline && baseline.week === week) return { week, tour: baseline.tour, poids: baseline.poids, force: null };
+    if (baseline && baseline.week === week) return { week, tour: baseline.tour || null, poids: baseline.poids || null, force: null };
     return { week, tour: null, poids: null, force: null };
   });
 }

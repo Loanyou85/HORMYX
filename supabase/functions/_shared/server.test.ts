@@ -42,6 +42,14 @@ describe("validateAnswers", () => {
     expect(a.prenom).toBe("Claire");
     expect(a.gene).toEqual(["ventre", "fatigue"]);
   });
+  it("bilan court : accepte l'absence des questions retirées", () => {
+    const a = validateAnswers({ ...valid, duree: null, essaye: [], petitDej: null, frein: [] });
+    expect(a.duree).toBeNull();
+    expect(a.petitDej).toBeNull();
+    const { duree: _d, essaye: _e, frein: _f, petitDej: _p, ...short } = valid;
+    expect(validateAnswers(short).frein).toEqual([]);
+    expect(() => validateAnswers({ ...valid, duree: "toujours" })).toThrow(ValidationError);
+  });
   it("refuse sans consentement données de santé", () => {
     expect(() => validateAnswers({ ...valid, consentementSante: false })).toThrow(ValidationError);
   });

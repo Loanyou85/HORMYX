@@ -132,7 +132,7 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'OK  ' : 'ÉCHEC', m); 
   ok(st2.workouts.length === 1 && st2.workouts[0].duree_min === 10, 'séance enregistrée au serveur');
   await p.getByRole('button', { name: /Retour à Aujourd'hui/ }).click();
   await p.waitForURL(SITE + '/app');
-  const seen = (t) => p.getByText(t).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const seen = (t) => p.getByText(t, { exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false);
   ok((await seen('Séance faite')) && (await seen('Check-in fait')), 'Aujourd’hui : séance et check-in cochés');
 
   // 3d-bis. Coach IA : bouton flottant, suggestion, réponse, alerte, panne, effacement

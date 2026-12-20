@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "../components/Button";
@@ -57,6 +57,9 @@ export default function Onboarding() {
   const set = useCallback(<K extends keyof Answers>(key: K, value: Answers[K]) => {
     setState((s) => ({ ...s, answers: { ...s.answers, [key]: value } }));
   }, []);
+  const patch = useCallback((values: Partial<Answers>) => {
+    setState((s) => ({ ...s, answers: { ...s.answers, ...values } }));
+  }, []);
 
   const goTo = (i: number) => setState((s) => ({ ...s, stepId: STEPS[i].id }));
 
@@ -67,6 +70,19 @@ export default function Onboarding() {
   };
 
   const back = () => (index === 0 ? navigate("/") : goTo(index - 1));
+
+  // Choix unique : on passe seule à la question suivante, après un court temps pour voir la sélection.
+  const [picked, setPicked] = useState<string | null>(null);
+  const nextRef = useRef(next);
+  nextRef.current = next;
+  useEffect(() => {
+    if (picked !== step.id) return;
+    const t = window.setTimeout(() => {
+      setPicked(null);
+      nextRef.current();
+    }, 320);
+    return () => window.clearTimeout(t);
+  }, [picked, step.id]);
 
   const finish = useCallback(() => {
     setState((s) => ({ ...s, completed: true }));
@@ -128,7 +144,7 @@ export default function Onboarding() {
             <h1 className="mt-4 text-[28px] font-extrabold leading-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-[17px] leading-relaxed text-muted">{subtitle}</p>}
             <div className="mt-7">
-              <StepBody step={step} answers={a} set={set} onDone={finish} onSubmit={next} />
+              <StepBody step={step} answers={a} set={set} patch={patch} onDone={finish} onSubmit={next} onPicked={() => setPicked(step.id)} />
             </div>
           </>
         )}
@@ -176,14 +192,18 @@ function StepBody({
   step,
   answers: a,
   set,
+  patch,
   onDone,
   onSubmit,
+  onPicked,
 }: {
   step: Step;
   answers: Answers;
   set: <K extends keyof Answers>(k: K, v: Answers[K]) => void;
+  patch: (values: Partial<Answers>) => void;
   onDone: () => void;
   onSubmit: () => void;
+  onPicked: () => void;
 }) {
   switch (step.kind) {
     case "text":
@@ -219,8 +239,16 @@ function StepBody({
             <OptionCard
               key={o.value}
               option={o}
-              selected={String(current) === o.value}
-              onClick={() => set(field, (step.numeric ? Number(o.value) : o.value) as never)}
+              selected={
+                o.sets
+                  ? Object.entries(o.sets).every(([k, v]) => a[k as keyof Answers] === v)
+                  : String(current) === o.value
+              }
+              onClick={() => {
+                if (o.sets) patch(o.sets);
+                else set(field, (step.numeric ? Number(o.value) : o.value) as never);
+                onPicked();
+              }}
             />
           ))}
         </div>

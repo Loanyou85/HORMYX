@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BadgeCheck,
@@ -71,7 +71,7 @@ function Header() {
             to={CTA}
             className="bg-cta-gradient inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full pl-4 pr-1.5 text-[14px] sm:h-12 font-bold text-white shadow-[0_8px_22px_-10px_rgb(238_15_140/.6)] hover:brightness-[1.06] sm:pl-5 sm:text-[16px]"
           >
-            Commencer
+            Mon bilan
             <ArrowBubble className="!size-8 sm:!size-9" />
           </Link>
         </div>
@@ -92,6 +92,73 @@ function Sticker({ className, rot, delay = "0s" }: { className: string; rot: num
   );
 }
 
+/** Tranches d'âge du premier écran : un tap pré-remplit l'âge et ouvre le bilan (l'âge n'est pas une donnée de santé). */
+const AGE_RANGES = [
+  { label: "40-44 ans", age: 42 },
+  { label: "45-49 ans", age: 47 },
+  { label: "50-54 ans", age: 52 },
+  { label: "55-59 ans", age: 57 },
+  { label: "60 ans et +", age: 62 },
+];
+const ONBOARDING_KEY = "hormyx.onboarding.v1";
+
+function preselectAge(age: number) {
+  try {
+    const s = JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? "null");
+    if (s?.completed) return;
+    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ stepId: null, completed: false, ...s, answers: { ...s?.answers, age } }));
+  } catch {
+    /* stockage indisponible : le bilan démarre normalement */
+  }
+}
+
+function QuizStart({ source, className = "mt-5" }: { source: string; className?: string }) {
+  const navigate = useNavigate();
+  const start = (age: number) => {
+    preselectAge(age);
+    track("onboarding_start_age", { age, source });
+    navigate(CTA);
+  };
+  return (
+    <div className={`animate-fade-up relative mx-auto max-w-xl rounded-[28px] ${className} bg-surface p-4 text-left shadow-[0_24px_60px_-28px_rgb(216_27_127/.45)] ring-1 ring-line sm:p-7`}>
+      <p className="flex items-center justify-between gap-3 text-[13px] font-bold uppercase tracking-[0.1em] text-cta">
+        <span>Votre bilan personnalisé</span>
+        <span className="inline-flex items-center gap-1.5 normal-case tracking-normal text-muted">
+          <Clock size={15} /> 2 min
+        </span>
+      </p>
+      <h2 className="mt-1.5 text-[22px] font-extrabold leading-tight sm:text-[28px]">Pour commencer, quel âge avez-vous ?</h2>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {AGE_RANGES.map((r, i) => (
+          <button
+            key={r.label}
+            type="button"
+            onClick={() => start(r.age)}
+            className={`group flex min-h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] border-2 border-line bg-cream px-3 text-[17px] font-bold transition-[transform,border-color,background-color] hover:border-cta hover:bg-blush active:scale-[.98] ${i === AGE_RANGES.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}
+          >
+            {r.label}
+            <ArrowRight size={17} className="shrink-0 text-cta transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-[14px] leading-snug text-muted">
+        11 questions simples, puis votre plan : protéines, séances et priorités.
+      </p>
+    </div>
+  );
+}
+
+function MidCta({ source, children }: { source: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto mt-10 max-w-sm text-center">
+      <ButtonLink to={CTA} block arrow onClick={() => track("landing_cta", { source })}>
+        {children}
+      </ButtonLink>
+      <p className="mt-2.5 text-[14px] text-muted">2 minutes, sans engagement</p>
+    </div>
+  );
+}
+
 function Hero() {
   const facts = [
     { icon: Clock, t: "Bilan en 2 minutes" },
@@ -102,27 +169,29 @@ function Hero() {
     <section className="relative overflow-hidden">
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 bottom-0 h-[78%] bg-[radial-gradient(ellipse_70%_55%_at_50%_70%,rgb(238_15_140/.16),rgb(255_140_46/.08)_45%,transparent_75%)]"
+        className="absolute inset-x-0 top-0 h-full bg-[radial-gradient(ellipse_80%_45%_at_50%_30%,rgb(238_15_140/.14),rgb(255_140_46/.07)_45%,transparent_75%)]"
       />
-      <Container className="relative pt-16 text-center sm:pt-24">
-        <Sticker className="left-3 top-4 w-14 sm:left-[3%] sm:top-[150px] sm:w-28 lg:left-[6%]" rot={-12} />
-        <Sticker className="right-4 top-9 w-11 sm:right-[4%] sm:top-[175px] sm:w-20 lg:right-[8%]" rot={11} delay="-3s" />
+      <Container className="relative pt-5 text-center sm:pt-20">
+        <Sticker className="hidden sm:left-[3%] sm:top-[150px] sm:block sm:w-28 lg:left-[6%]" rot={-12} />
+        <Sticker className="hidden sm:right-[4%] sm:top-[175px] sm:block sm:w-20 lg:right-[8%]" rot={11} delay="-3s" />
 
-        <h1 className="animate-fade-up mx-auto max-w-4xl text-[44px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[68px] lg:text-[82px]">
+        <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-bold text-cta shadow-soft ring-1 ring-line sm:text-[14px]">
+          <span className="bg-brand size-2 rounded-full" aria-hidden="true" />
+          Périménopause et ménopause, de 40 à 65 ans
+        </p>
+        <h1 className="animate-fade-up mx-auto mt-4 max-w-4xl text-[38px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[68px] lg:text-[82px]">
           Votre corps a changé.
           <br />
-          Votre plan aussi.
+          <span className="bg-cta-gradient bg-clip-text text-transparent">Votre plan aussi.</span>
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink/70 sm:text-[21px]">
-          HORMYX vous dit quoi manger et quels mouvements faire après 40 ans pour garder votre muscle et maîtriser
-          votre ventre. 3 gestes par jour, 15 minutes.
+        <p className="mx-auto mt-3 max-w-2xl text-[17px] leading-snug text-ink/75 sm:mt-5 sm:text-[21px] sm:leading-relaxed">
+          Quoi manger et quels mouvements faire pour <strong className="font-bold text-ink">garder votre muscle</strong> et{" "}
+          <strong className="font-bold text-ink">maîtriser votre ventre</strong>.<span className="hidden sm:inline"> 3 gestes par jour, 15 minutes.</span>
         </p>
-        <div className="mt-10 flex justify-center">
-          <ButtonLink to={CTA} arrow className="h-16 text-[18px] max-sm:w-full max-[359px]:pl-5 max-[359px]:text-[16px]">
-            Faire mon bilan gratuit
-          </ButtonLink>
-        </div>
-        <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-[15px] font-medium text-ink/80 sm:text-[17px]">
+
+        <QuizStart source="hero" />
+
+        <ul className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-[15px] font-medium text-ink/80 sm:text-[17px]">
           {facts.map((f, i) => (
             <li key={f.t} className="flex items-center gap-5">
               {i > 0 && <span className="hidden h-5 w-px bg-ink/15 sm:block" aria-hidden="true" />}
@@ -133,7 +202,7 @@ function Hero() {
             </li>
           ))}
         </ul>
-        <div className="relative mt-14 pb-16 sm:mt-16 sm:pb-24">
+        <div className="relative mt-12 pb-16 sm:mt-16 sm:pb-24">
           <PhoneFrame>
             <TodayScreen />
           </PhoneFrame>
@@ -196,6 +265,7 @@ function Problem() {
             </article>
           ))}
         </div>
+        <MidCta source="probleme">Voir ce qui change pour moi</MidCta>
       </Container>
     </section>
   );
@@ -223,6 +293,7 @@ function HowItWorks() {
             </li>
           ))}
         </ol>
+        <MidCta source="comment">Commencer mon bilan</MidCta>
       </Container>
     </section>
   );
@@ -377,7 +448,7 @@ function Pricing() {
             ))}
           </ul>
           <ButtonLink to={CTA} block arrow className="mt-8">
-            Faire mon bilan gratuit
+            Faire mon bilan
           </ButtonLink>
         </div>
       </Container>
@@ -437,18 +508,10 @@ function FinalCta() {
   return (
     <section className="pb-20">
       <Container>
-        <div className="bg-brand relative overflow-hidden rounded-[32px] px-6 py-16 sm:py-20 text-center text-white">
+        <div className="bg-brand relative overflow-hidden rounded-[32px] px-4 py-14 text-center text-white sm:px-6 sm:py-20">
           <h2 className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">Votre plan vous attend.</h2>
           <p className="mx-auto mt-3 max-w-md text-[17px] font-medium">2 minutes de bilan, et vous savez exactement quoi faire demain matin.</p>
-          <Link
-            to={CTA}
-            className="mt-8 inline-flex h-16 items-center gap-3 whitespace-nowrap rounded-full bg-white pl-7 pr-2 text-[17px] font-bold text-[#B8146B] shadow-[0_14px_34px_-12px_rgb(43_26_46/.45)] hover:bg-[#FFF8F5] sm:text-[18px]"
-          >
-            Faire mon bilan gratuit
-            <span className="bg-cta-gradient grid size-11 place-items-center rounded-full text-white" aria-hidden="true">
-              <ArrowRight size={21} strokeWidth={2.5} />
-            </span>
-          </Link>
+          <QuizStart source="final" className="mt-8 text-ink" />
         </div>
       </Container>
     </section>
