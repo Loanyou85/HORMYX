@@ -15,7 +15,7 @@ function TabBar({ active }: { active: number }) {
   return (
     <div className="absolute inset-x-0 bottom-0 flex justify-around border-t border-[#f1e4ea] bg-white px-2 pb-4 pt-2">
       {tabs.map((t, i) => (
-        <div key={t.label} className={`flex flex-col items-center gap-0.5 text-[9px] font-semibold ${i === active ? "text-[#D81B7F]" : "text-[#7D6E7B]"}`}>
+        <div key={t.label} className={`flex flex-col items-center gap-0.5 text-[9px] font-semibold ${i === active ? "text-[#B8146B]" : "text-[#71626F]"}`}>
           <t.icon size={17} strokeWidth={2} />
           {t.label}
         </div>
@@ -27,16 +27,16 @@ function TabBar({ active }: { active: number }) {
 export function TodayScreen() {
   return (
     <div className="relative h-full px-4">
-      <p className="text-[11px] font-semibold text-[#7D6E7B]">Jeudi · 12 jours actifs ce mois-ci</p>
+      <p className="text-[11px] font-semibold text-[#71626F]">Jeudi · 12 jours actifs ce mois-ci</p>
       <p className="mt-0.5 text-[20px] font-extrabold">Bonjour Claire</p>
       <div className="mt-3 flex items-center gap-4 rounded-[18px] bg-[#FFF8F5] p-3.5">
         <ProteinRing value={68} max={95} size={92} stroke={10}>
           <span className="text-[19px] font-extrabold leading-none">68</span>
-          <span className="text-[9px] font-semibold text-[#7D6E7B]">/ 95 g</span>
+          <span className="text-[9px] font-semibold text-[#71626F]">/ 95 g</span>
         </ProteinRing>
         <div>
           <p className="text-[12px] font-bold">Protéines du jour</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#7D6E7B]">Encore 27 g : un dîner avec œufs ou poisson suffit.</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-[#71626F]">Encore 27 g : un dîner avec œufs ou poisson suffit.</p>
         </div>
       </div>
       <div className="mt-3 space-y-2">
@@ -46,12 +46,12 @@ export function TodayScreen() {
           { icon: HeartPulse, t: "Mon check-in", s: "10 secondes" },
         ].map((c) => (
           <div key={c.t} className="flex items-center gap-3 rounded-[16px] border border-[#f1e4ea] bg-white p-2.5 shadow-[0_4px_14px_-8px_rgb(43_26_46/.15)]">
-            <span className="grid size-8 place-items-center rounded-full bg-[#FDEAF3] text-[#D81B7F]">
+            <span className="grid size-8 place-items-center rounded-full bg-[#FDEAF3] text-[#B8146B]">
               <c.icon size={16} />
             </span>
             <div>
               <p className="text-[12px] font-bold leading-tight">{c.t}</p>
-              <p className="text-[10px] text-[#7D6E7B]">{c.s}</p>
+              <p className="text-[10px] text-[#71626F]">{c.s}</p>
             </div>
           </div>
         ))}
@@ -79,16 +79,16 @@ export function ScanScreen() {
         <p className="text-[14px] font-extrabold">Saumon, quinoa, brocolis</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-[#FDEAF3] p-2">
-            <p className="text-[9px] font-semibold text-[#7D6E7B]">Protéines (estim.)</p>
-            <p className="text-[16px] font-extrabold text-[#D81B7F]">≈ 28 g</p>
+            <p className="text-[9px] font-semibold text-[#71626F]">Protéines (estim.)</p>
+            <p className="text-[16px] font-extrabold text-[#B8146B]">≈ 28 g</p>
           </div>
           <div className="rounded-xl bg-[#eef7f2] p-2">
-            <p className="text-[9px] font-semibold text-[#7D6E7B]">Légumes</p>
+            <p className="text-[9px] font-semibold text-[#71626F]">Légumes</p>
             <p className="text-[16px] font-extrabold text-[#2f7d5d]">Oui</p>
           </div>
         </div>
         <p className="mt-2 text-[11px] leading-snug">Objectif du repas atteint. Ajoutez une poignée d'amandes si vous avez faim plus tard.</p>
-        <p className="mt-2 text-center text-[10px] font-semibold text-[#D81B7F]">Modifier à la main</p>
+        <p className="mt-2 text-center text-[10px] font-semibold text-[#B8146B]">Modifier à la main</p>
       </div>
       <TabBar active={1} />
     </div>
@@ -98,7 +98,7 @@ export function ScanScreen() {
 export function WorkoutScreen() {
   return (
     <div className="relative h-full px-4">
-      <p className="text-[11px] font-semibold text-[#7D6E7B]">Séance 2 · bas du corps</p>
+      <p className="text-[11px] font-semibold text-[#71626F]">Séance 2 · bas du corps</p>
       <p className="text-[18px] font-extrabold">Squat sur chaise</p>
       <div className="mt-3 grid h-[170px] place-items-center rounded-[20px] bg-[#FFF8F5]">
         <svg viewBox="0 0 120 120" className="h-[140px]" aria-hidden="true">
@@ -113,9 +113,9 @@ export function WorkoutScreen() {
       <div className="mt-3 flex items-center justify-between rounded-[16px] bg-[#FDEAF3] px-4 py-3">
         <div>
           <p className="text-[22px] font-extrabold leading-none">3 × 12</p>
-          <p className="text-[10px] text-[#7D6E7B]">répétitions</p>
+          <p className="text-[10px] text-[#71626F]">répétitions</p>
         </div>
-        <div className="flex items-center gap-1.5 text-[#D81B7F]">
+        <div className="flex items-center gap-1.5 text-[#B8146B]">
           <Timer size={16} />
           <span className="text-[18px] font-extrabold">0:45</span>
         </div>
@@ -139,7 +139,7 @@ export function CheckinScreen() {
   return (
     <div className="relative h-full px-4">
       <p className="text-[18px] font-extrabold">Mon check-in</p>
-      <p className="text-[11px] text-[#7D6E7B]">10 secondes, promis.</p>
+      <p className="text-[11px] text-[#71626F]">10 secondes, promis.</p>
       <div className="mt-3 space-y-2.5">
         {rows.map((r) => (
           <div key={r.t}>
@@ -155,7 +155,7 @@ export function CheckinScreen() {
       <p className="mt-3 text-[11px] font-bold">Aujourd'hui</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {["Alcool", "Café après 14 h", "Plat épicé", "Stress", "Mauvaise nuit"].map((t, i) => (
-          <span key={t} className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${i === 1 || i === 3 ? "bg-[#FDEAF3] text-[#B8146B] ring-1 ring-[#D81B7F]" : "bg-[#FFF8F5] text-[#7D6E7B]"}`}>
+          <span key={t} className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${i === 1 || i === 3 ? "bg-[#FDEAF3] text-[#B8146B] ring-1 ring-[#D81B7F]" : "bg-[#FFF8F5] text-[#71626F]"}`}>
             {t}
           </span>
         ))}
@@ -183,8 +183,8 @@ export function CoachScreen() {
         <div className="ml-auto max-w-[60%] rounded-[16px] rounded-br-md bg-[#D81B7F] px-3 py-2 text-white">Oui !</div>
       </div>
       <div className="flex items-center gap-2 rounded-full border border-[#f1e4ea] px-3 py-2">
-        <span className="flex-1 text-[11px] text-[#7D6E7B]">Posez votre question…</span>
-        <Mic size={14} className="text-[#7D6E7B]" />
+        <span className="flex-1 text-[11px] text-[#71626F]">Posez votre question…</span>
+        <Mic size={14} className="text-[#71626F]" />
         <span className="grid size-6 place-items-center rounded-full bg-[#D81B7F] text-white">
           <Send size={12} />
         </span>
@@ -198,7 +198,7 @@ export function ReportScreen() {
   return (
     <div className="relative h-full px-4">
       <p className="text-[18px] font-extrabold">Rapport pour mon médecin</p>
-      <p className="text-[11px] text-[#7D6E7B]">8 dernières semaines</p>
+      <p className="text-[11px] text-[#71626F]">8 dernières semaines</p>
       <div className="mt-3 rounded-[18px] border border-[#f1e4ea] p-3">
         <p className="text-[11px] font-bold">Bouffées de chaleur / semaine</p>
         <div className="mt-2 flex h-[80px] items-end gap-1.5">
@@ -214,7 +214,7 @@ export function ReportScreen() {
           ["Séances réalisées", "19"],
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between rounded-xl bg-[#FFF8F5] px-3 py-2">
-            <span className="text-[#7D6E7B]">{k}</span>
+            <span className="text-[#71626F]">{k}</span>
             <span className="font-bold">{v}</span>
           </div>
         ))}

@@ -386,7 +386,6 @@ function validateAnswers(input) {
   if (!isObj(input)) throw new ValidationError("R\xE9ponses manquantes");
   const a = input;
   const prenom = typeof a.prenom === "string" ? a.prenom.trim().slice(0, 30) : "";
-  if (!prenom) throw new ValidationError("Champ invalide : prenom");
   if (a.consentementSante !== true) throw new ValidationError("Consentement donn\xE9es de sant\xE9 requis");
   const rappels = isObj(a.rappels) ? a.rappels : {};
   const heure = typeof rappels.heure === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(rappels.heure) ? rappels.heure : emptyAnswers.rappels.heure;

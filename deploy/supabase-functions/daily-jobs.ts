@@ -355,6 +355,33 @@ function renderEmail(kind, d) {
     text
   };
 }
+function renderLeadRelance(site, unsubscribeUrl) {
+  const url = `${site}/plan?utm_source=relance&utm_medium=email&utm_campaign=bilan_termine`;
+  const { html, text } = layout({
+    site,
+    preheader: "Il est pr\xEAt, \xE0 partir de vos r\xE9ponses.",
+    title: "Votre plan vous attend",
+    paragraphs: [
+      "Bonjour,",
+      "Vous avez termin\xE9 votre bilan HORMYX : votre plan est pr\xEAt. Vous pouvez le retrouver en un clic, sur le m\xEAme t\xE9l\xE9phone ou ordinateur.",
+      "3 gestes par jour, 15 minutes : de quoi manger, des s\xE9ances \xE0 la maison sans mat\xE9riel, et un journal pour mieux comprendre ce que vous vivez.",
+      "Sans engagement, r\xE9siliable en 1 clic."
+    ],
+    cta: {
+      label: "Voir mon plan",
+      url
+    },
+    footerLink: {
+      label: "Ne plus recevoir d'emails de HORMYX",
+      url: unsubscribeUrl
+    }
+  });
+  return {
+    subject: "Votre plan HORMYX vous attend",
+    html,
+    text
+  };
+}
 function reminderPush(prenom) {
   const p = cleanName(prenom);
   return {
@@ -612,9 +639,11 @@ Deno.serve(async (req) => {
     rappels_email: 0,
     emails: 0,
     push_expires: 0,
+    relances_bilan: 0,
     erreurs: 0
   };
   try {
+    await relanceLeads(site, functionsBase, clock.minutes, stats);
     const { data: subs, error: subErr } = await admin.from("subscriptions").select("user_id, status, paused, created_at");
     if (subErr) throw subErr;
     const active = /* @__PURE__ */ new Map();
@@ -747,6 +776,30 @@ Deno.serve(async (req) => {
     });
   }
 });
+async function relanceLeads(site, functionsBase, minutes, stats) {
+  if (minutes < EMAIL_WINDOW.from || minutes >= EMAIL_WINDOW.to || !Deno.env.get("RESEND_API_KEY")) return;
+  const now = Date.now();
+  const { data, error } = await admin.from("leads").select("id, email, token").is("relance_sent_at", null).is("unsubscribed_at", null).is("converted_at", null).lte("created_at", new Date(now - 20 * 36e5).toISOString()).gte("created_at", new Date(now - 7 * 864e5).toISOString()).limit(50);
+  if (error) {
+    console.error("daily-jobs: relance leads", error.message);
+    return;
+  }
+  for (const l of data ?? []) {
+    const { data: claimed } = await admin.from("leads").update({
+      relance_sent_at: (/* @__PURE__ */ new Date()).toISOString()
+    }).eq("id", l.id).is("relance_sent_at", null).select("id");
+    if (!claimed?.length) continue;
+    const unsubscribe = `${site}/desabonnement?lead=${l.token}`;
+    const ok = await sendEmail(l.email, renderLeadRelance(site, unsubscribe), `${functionsBase}/email-preferences?lead=${l.token}`).catch(() => false);
+    if (ok) stats.relances_bilan++;
+    else {
+      stats.erreurs++;
+      await admin.from("leads").update({
+        relance_sent_at: null
+      }).eq("id", l.id);
+    }
+  }
+}
 async function extraData(userId, kind, today) {
   if (kind === "j3") {
     const { data } = await admin.from("plans").select("duree_seance").eq("user_id", userId).maybeSingle();

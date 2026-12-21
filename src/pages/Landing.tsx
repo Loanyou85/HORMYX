@@ -21,7 +21,7 @@ import { Orbit } from "../components/Orbit";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { CheckinScreen, CoachScreen, ReportScreen, ScanScreen, TodayScreen, WorkoutScreen } from "../components/mockups/Screens";
 import { Footer } from "../components/Footer";
-import { PRICE, QUESTION_COUNT, REVIEWS, TRUST_ITEMS } from "../config";
+import { FONDATEUR, PHOTOS, PRICE, QUESTION_COUNT, REVIEWS, SHOW_PLACEHOLDERS, TRUST_ITEMS } from "../config";
 import { track } from "../lib/analytics";
 
 const CTA = "/bilan";
@@ -151,23 +151,35 @@ function MidCta({ source, children }: { source: string; children: ReactNode }) {
 /** Ce qui gêne le plus à cet âge : défile dans le titre pour que chacune s'y reconnaisse. */
 const PAINS = ["Du ventre en plus\u00a0?", "Nuits agitées\u00a0?", "Bouffées de chaleur\u00a0?", "Fatigue dès 15\u00a0h\u00a0?", "Fringales du soir\u00a0?", "Des kilos en plus\u00a0?"];
 
+/**
+ * Une seule phrase à la fois : l'ancienne sort, PUIS la nouvelle entre (jamais deux superposées).
+ * Hauteur fixe d'une ligne : le reste du titre ne bouge pas.
+ */
 function RotatingPain() {
   const [i, setI] = useState(0);
+  const [visible, setVisible] = useState(true);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setInterval(() => setI((n) => (n + 1) % PAINS.length), 2200);
-    return () => window.clearInterval(t);
+    let swap = 0;
+    const t = window.setInterval(() => {
+      setVisible(false);
+      swap = window.setTimeout(() => {
+        setI((n) => (n + 1) % PAINS.length);
+        setVisible(true);
+      }, 280);
+    }, 2400);
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(swap);
+    };
   }, []);
   return (
-    <span className="grid" aria-hidden="true">
-      {PAINS.map((p, k) => (
-        <span
-          key={p}
-          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[66px] lg:text-[80px] transition-[opacity,transform] duration-500 ${k === i ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
-        >
-          {p}
-        </span>
-      ))}
+    <span className="block h-[1.15em] overflow-hidden whitespace-nowrap text-[32px] leading-[1.15] sm:text-[66px] lg:text-[80px]" aria-hidden="true">
+      <span
+        className={`text-brand inline-block transition-[opacity,transform] duration-[280ms] ease-out ${visible ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}
+      >
+        {PAINS[i]}
+      </span>
     </span>
   );
 }
@@ -229,6 +241,7 @@ function Hero() {
           ))}
         </ul>
 
+        <Photo slot="hero" className="mx-auto mt-10 aspect-[4/3] w-full max-w-[420px] rounded-[28px] text-ink" />
         <div className="relative mx-auto mt-12 max-w-[420px] pb-14 sm:mt-16 sm:pb-20">
           <FloatChip icon={Dumbbell} className="-left-1 top-16 sm:-left-16">
             Plan adapté
@@ -295,6 +308,7 @@ function Problem() {
           <h2 className="mt-4 text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[50px]">Votre corps ne suit plus les mêmes règles.</h2>
           <p className="mt-4 text-[18px] text-muted">C'est votre corps qui fonctionne différemment. Il lui faut un plan différent.</p>
         </div>
+        <Photo slot="probleme" className="mx-auto mt-10 aspect-[16/9] w-full max-w-3xl rounded-[28px]" />
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {cards.map((c) => (
             <article key={c.t} className="rounded-[20px] bg-surface p-7 shadow-soft">
@@ -435,9 +449,62 @@ function NotThis() {
   );
 }
 
+/** Emplacement à remplir : visible seulement en développement / aperçu, jamais en production. */
+function ToFill({ label, className = "" }: { label: string; className?: string }) {
+  if (!SHOW_PLACEHOLDERS) return null;
+  return (
+    <div className={`grid place-items-center rounded-[24px] border-2 border-dashed border-cta/50 bg-blush/60 p-6 text-center text-[15px] font-bold text-cta ${className}`}>
+      [À REMPLIR : {label}]
+    </div>
+  );
+}
+
+function Photo({ slot, className }: { slot: keyof typeof PHOTOS; className: string }) {
+  const p = PHOTOS[slot];
+  if (!p.src) return <ToFill label="photo réelle avec droit à l'image" className={className} />;
+  return <img src={p.src} alt={p.alt} loading="lazy" decoding="async" className={`object-cover ${className}`} />;
+}
+
+/** Qui est derrière HORMYX : masquée tant que FONDATEUR n'est pas rempli avec une vraie personne. */
+function Fondateur() {
+  const f = FONDATEUR;
+  if (!f.nom || !f.histoire) {
+    return SHOW_PLACEHOLDERS ? (
+      <section className="py-16">
+        <Container>
+          <ToFill label="Qui est derrière HORMYX : nom, rôle, photo, histoire en 3 lignes (config.ts > FONDATEUR)" className="mx-auto max-w-2xl" />
+        </Container>
+      </section>
+    ) : null;
+  }
+  return (
+    <section className="py-20">
+      <Container>
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[28px] bg-surface p-7 text-center shadow-soft sm:flex-row sm:text-left">
+          {f.photo && <img src={f.photo} alt={f.nom} loading="lazy" decoding="async" className="size-32 shrink-0 rounded-full object-cover" />}
+          <div>
+            <Eyebrow>Qui est derrière HORMYX</Eyebrow>
+            <p className="mt-3 text-[22px] font-extrabold">{f.nom}</p>
+            {f.role && <p className="text-[16px] font-semibold text-muted">{f.role}</p>}
+            <p className="mt-3 text-[17px] leading-relaxed">{f.histoire}</p>
+          </div>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
 function Reviews() {
   // Masquée tant qu'il n'y a pas de vrais avis (config.ts > REVIEWS).
-  if (REVIEWS.length === 0) return null;
+  if (REVIEWS.length === 0) {
+    return SHOW_PLACEHOLDERS ? (
+      <section className="bg-cream py-16">
+        <Container>
+          <ToFill label="témoignages réels uniquement, avec accord écrit (config.ts > REVIEWS)" className="mx-auto max-w-2xl" />
+        </Container>
+      </section>
+    ) : null;
+  }
   return (
     <section className="bg-cream py-20">
       <Container>
@@ -593,6 +660,7 @@ export default function Landing() {
         <HowItWorks />
         <Features />
         <NotThis />
+        <Fondateur />
         <Reviews />
         <Pricing />
         <Faq />

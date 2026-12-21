@@ -278,7 +278,11 @@ export default function Paywall({ data, prenom, onUnlocked }: { data: MyPlan | n
         tunnel: checkoutContext(),
       });
       if (res.alreadySubscribed) navigate("/app", { replace: true });
-      else if (res.url && (res.variant !== variantId || res.formule !== formule)) {
+      else if (
+        res.url &&
+        // Ancienne fonction serveur (pas de réponse sur l'offre) : seule l'offre de base est sûre.
+        (res.variant ? res.variant !== variantId || res.formule !== formule : variantId !== "A" || formule !== "mensuel")
+      ) {
         // Le serveur n'applique pas l'offre affichée (réglages différents) : on ne part pas vers un autre prix.
         setError("Cette offre n'est pas disponible pour le moment.");
         setErrorCode(`offre_non_active_${variantId}_${formule}`);

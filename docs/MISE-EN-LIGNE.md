@@ -293,6 +293,55 @@ ils démarrent le jour de la mise en ligne de l'étape 7.
 
 ---
 
+## Étape 8 : réparation du tunnel (mesure fine, bilan en 10 questions, offres A/B, relance) (20 min)
+
+Tout est sur la branche `claude/reparation-tunnel`. Vercel en fait un **aperçu** (Preview) : rien ne change sur hormyx.io tant que la branche n'est pas fusionnée.
+
+### 8.1 La base : un seul fichier SQL, uniquement des ajouts
+Supabase → **SQL Editor** → New query → collez le contenu de
+[`supabase/migrations/20261224000000_tunnel.sql`](../supabase/migrations/20261224000000_tunnel.sql) → **Run**.
+Il crée 2 tableaux (`funnel_events` : étapes anonymes ; `leads` : emails laissés avec accord) et 4 fonctions. Il ne modifie ni ne supprime aucune donnée existante.
+(Le fichier unique `supabase/setup-complet.sql` le contient aussi et reste relançable.)
+
+### 8.2 Les fonctions à redéployer (onglet Code → coller → Deploy)
+| Fonction | Fichier | Verify JWT |
+|---|---|---|
+| `create-checkout-session` | [`deploy/supabase-functions/create-checkout-session.ts`](../deploy/supabase-functions/create-checkout-session.ts) | **désactivé** |
+| `stripe-webhook` | [`deploy/supabase-functions/stripe-webhook.ts`](../deploy/supabase-functions/stripe-webhook.ts) | **désactivé** |
+| `save-plan` | [`deploy/supabase-functions/save-plan.ts`](../deploy/supabase-functions/save-plan.ts) | activé |
+| `daily-jobs` | [`deploy/supabase-functions/daily-jobs.ts`](../deploy/supabase-functions/daily-jobs.ts) | **désactivé** |
+| `email-preferences` | [`deploy/supabase-functions/email-preferences.ts`](../deploy/supabase-functions/email-preferences.ts) | **désactivé** |
+
+Ordre à respecter au moment de la mise en production : **1) le SQL, 2) les fonctions, 3) fusionner la branche** (Vercel publie alors le site).
+Les nouvelles fonctions marchent avec l'ancien site : les étapes 1 et 2 peuvent être faites à l'avance sans risque.
+À l'inverse, le nouveau site a besoin de la nouvelle `save-plan` (le bilan n'a plus de prénom) : ne fusionnez pas avant de l'avoir redéployée.
+
+### 8.3 Variables
+**Vercel** (Settings → Environment Variables) :
+| Nom | Valeur | Rôle |
+|---|---|---|
+| `VITE_OFFRES` | `A` (défaut), `B`, ou `A,B` | Offre(s) présentée(s). `A,B` = test A/B : chaque visiteuse est tirée au sort une fois. |
+| `VITE_PRIX_ANNUEL` | ex. `99` | Prix affiché de la formule annuelle. Vide = pas de formule annuelle. |
+| `VITE_AFFICHER_EMPLACEMENTS` | `true` sur **Preview uniquement** | Montre les cadres [À REMPLIR] sur l'aperçu. Jamais en Production. |
+
+**Supabase → Edge Functions → Secrets** :
+| Nom | Valeur | Rôle |
+|---|---|---|
+| `OFFRES` | la même valeur que `VITE_OFFRES` | Le serveur n'applique que les offres listées ici (sinon le site affiche « offre non disponible » au lieu d'un autre prix). |
+| `STRIPE_PRICE_ID_ANNUEL` | `price_…` d'un prix **annuel** (Récurrent → Annuel) | Formule annuelle. Le serveur vérifie que c'est bien un prix annuel. |
+| `META_PIXEL_ID` | l'ID du pixel (le même que `VITE_META_PIXEL_ID`) | Envoi de l'achat à Meta par le serveur (API Conversions). |
+| `META_CAPI_TOKEN` | Gestionnaire d'événements → votre pixel → Paramètres → API Conversions → **Générer un jeton d'accès** | Idem. Secret : jamais dans Vercel. |
+
+L'offre B (1 € pendant 7 jours, puis 12,99 €/mois) n'a besoin d'aucun nouveau prix Stripe : le 1 € est ajouté par le serveur.
+Testez-la une fois en mode Test Stripe avant de l'ouvrir au public.
+
+### 8.4 Vérifier que la mesure fonctionne (page /admin)
+1. Ouvrez hormyx.io (ou l'aperçu Vercel) en navigation privée, avec `?utm_source=test&utm_campaign=verif` à la fin de l'adresse.
+2. Choisissez une tranche d'âge, répondez à 3 ou 4 questions.
+3. Ouvrez /admin : le tableau **Abandon par étape du bilan** montre 1 personne sur la visite et sur chaque écran atteint ; **Tunnel par source** montre une ligne `test`.
+4. Après un vrai achat : la ligne **Achat (confirmé par Stripe)** passe à 1 (elle vient du webhook, pas du navigateur).
+5. Meta : Gestionnaire d'événements → votre pixel → **Tester les événements** : `ViewContent` (accueil), `Lead` (bilan terminé), `InitiateCheckout` (paiement), `Purchase` (navigateur et serveur, comptés une seule fois grâce au même `event_id`). Uniquement si la visiteuse a accepté les cookies publicitaires.
+
 ## Pour les développeurs
 
 - Après une modification dans `supabase/functions/`, régénérez les fichiers à coller : `npm run bundle:functions` (Deno requis).

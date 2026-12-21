@@ -632,11 +632,12 @@ create table if not exists public.leads (
   consent_at timestamptz not null,        -- case « J'accepte de recevoir des emails » cochée
   created_at timestamptz not null default now(),
   relance_sent_at timestamptz,
+  converted_at timestamptz,               -- a payé ensuite : plus de relance
   unsubscribed_at timestamptz,
   token uuid not null default gen_random_uuid() -- lien de désabonnement
 );
 create unique index if not exists leads_email on public.leads (lower(email));
-create index if not exists leads_relance on public.leads (created_at) where relance_sent_at is null and unsubscribed_at is null;
+create index if not exists leads_relance on public.leads (created_at) where relance_sent_at is null and unsubscribed_at is null and converted_at is null;
 alter table public.leads enable row level security;
 -- Aucune politique : personne ne peut lire la liste depuis le navigateur.
 

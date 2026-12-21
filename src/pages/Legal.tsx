@@ -19,8 +19,8 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
   cgv: {
     title: "Conditions générales de vente",
     sections: [
-      ["Objet", "HORMYX est un programme de bien-être numérique accessible par abonnement mensuel. Il ne constitue pas un avis médical."],
-      ["Prix et paiement", "L'abonnement coûte 12,99 € TTC par mois, prélevé à la souscription puis chaque mois à la même date, par Stripe."],
+      ["Objet", "HORMYX est un programme de bien-être numérique accessible par abonnement (mensuel ou annuel). Il ne constitue pas un avis médical."],
+      ["Prix et paiement", "L'abonnement coûte 12,99 € TTC par mois, prélevé à la souscription puis chaque mois à la même date, par Stripe. Selon l'offre affichée au moment de la souscription : essai de 7 jours à 1 € TTC, puis 12,99 € TTC par mois sauf résiliation pendant l'essai ; ou formule annuelle, au prix affiché, prélevée à la souscription puis chaque année à la même date."],
       ["Compte", "Le compte est créé automatiquement à partir de l'adresse email saisie lors du paiement. La connexion se fait par un code à usage unique envoyé à cette adresse."],
       ["Durée et résiliation", "L'abonnement est sans engagement. Il peut être résilié à tout moment depuis le profil ; l'accès reste ouvert jusqu'à la fin de la période payée."],
       ["Pause", "Au lieu de résilier, l'abonnée peut mettre son abonnement en pause pendant un mois depuis le profil : aucun prélèvement pendant la pause, accès à l'app suspendu, données conservées. L'abonnement reprend automatiquement au bout d'un mois, ou plus tôt à sa demande."],
@@ -49,6 +49,18 @@ const PAGES: Record<string, { title: string; sections: [string, string][] }> = {
       [
         "Compteurs de fréquentation",
         "Pour mesurer la fréquentation du site, un compteur anonyme est augmenté d'une unité à certaines étapes (arrivée sur le site, bilan commencé, bilan terminé, écran de paiement). Aucun cookie, aucun identifiant, aucune donnée personnelle : seul le total par jour est enregistré.",
+      ],
+      [
+        "Mesure du parcours",
+        "Pour comprendre à quelle étape du bilan les visiteuses s'arrêtent, votre navigateur tire au sort un identifiant aléatoire, gardé sur votre appareil, sans lien avec votre nom, votre email ou un compte. Nous enregistrons seulement le nom des étapes atteintes (jamais vos réponses), la provenance de la visite (paramètres de campagne, site d'origine, application utilisée comme Instagram ou Facebook) et l'offre affichée. Ces statistiques restent internes à HORMYX et ne sont transmises à personne. [À compléter : durée de conservation, 13 mois maximum recommandés par la CNIL.]",
+      ],
+      [
+        "Email laissé à la fin du bilan",
+        "Si vous laissez votre email à la fin du bilan et acceptez d'être recontactée, nous vous envoyons un seul email pour retrouver votre plan (par Resend, serveurs dans l'Union européenne). Il ne contient aucune de vos réponses. Vous pouvez vous désinscrire en un clic. L'email n'est plus utilisé si vous vous abonnez. [À compléter : durée de conservation.]",
+      ],
+      [
+        "Publicité (si vous l'acceptez)",
+        "Si vous acceptez les cookies publicitaires, l'achat est aussi signalé à Meta par notre serveur (API Conversions) avec son montant, votre email haché (illisible) et les identifiants publicitaires de votre navigateur, pour mesurer l'efficacité de nos annonces. Aucune réponse au bilan, aucune donnée de santé n'est jamais transmise à Meta ni à aucune régie.",
       ],
       ["Vos droits", "Accès, rectification, effacement, portabilité, opposition. Export et suppression du compte disponibles depuis le profil. Réclamation possible auprès de la CNIL."],
     ],

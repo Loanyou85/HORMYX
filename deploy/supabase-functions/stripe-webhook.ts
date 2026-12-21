@@ -170,6 +170,37 @@ async function syncSubscription(subscriptionId) {
   };
 }
 
+// supabase/functions/_shared/tunnel.ts
+var purchaseEventId = (checkoutSessionId) => `purchase_${checkoutSessionId}`;
+async function sha256(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [
+    ...new Uint8Array(d)
+  ].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function capiPurchase(p) {
+  if (p.metadata.ads !== "1") return null;
+  const user_data = {};
+  if (p.email) user_data.em = [
+    await sha256(p.email.trim().toLowerCase())
+  ];
+  if (p.metadata.fbp) user_data.fbp = p.metadata.fbp;
+  if (p.metadata.fbc) user_data.fbc = p.metadata.fbc;
+  if (p.metadata.ua) user_data.client_user_agent = p.metadata.ua;
+  return {
+    event_name: "Purchase",
+    event_time: p.created,
+    event_id: purchaseEventId(p.checkoutSessionId),
+    action_source: "website",
+    event_source_url: `${p.siteUrl.replace(/\/+$/, "")}/merci`,
+    user_data,
+    custom_data: {
+      value: (p.amountTotal ?? 0) / 100,
+      currency: (p.currency ?? "eur").toUpperCase()
+    }
+  };
+}
+
 // supabase/functions/stripe-webhook/index.ts
 var cryptoProvider = Stripe2.createSubtleCryptoProvider();
 var FUNNEL_EVENTS = {
@@ -188,6 +219,59 @@ function subscriptionIdOf(event) {
     return parent?.subscription_details?.subscription ?? obj.subscription ?? null;
   }
   return null;
+}
+async function onPurchase(session) {
+  const m = session.metadata ?? {};
+  const email = session.customer_details?.email ?? session.customer_email ?? null;
+  if (m.sid) {
+    await admin.rpc("log_event", {
+      p_session: m.sid,
+      p_event: "purchase",
+      p_source: m.source ?? null,
+      p_medium: m.medium ?? null,
+      p_campaign: m.campaign ?? null,
+      p_content: m.content ?? null,
+      p_referrer: null,
+      p_in_app: m.in_app ?? null,
+      p_variant: m.variant ?? null
+    }).then(() => void 0, () => void 0);
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (email) await admin.from("leads").update({
+    converted_at: now
+  }).eq("email", email.trim().toLowerCase()).is("converted_at", null).then(() => void 0, () => void 0);
+  if (m.sid) await admin.from("leads").update({
+    converted_at: now
+  }).eq("session_id", m.sid).is("converted_at", null).then(() => void 0, () => void 0);
+  const pixel = Deno.env.get("META_PIXEL_ID");
+  const token = Deno.env.get("META_CAPI_TOKEN");
+  if (!pixel || !token) return;
+  const payload = await capiPurchase({
+    checkoutSessionId: session.id,
+    created: session.created,
+    amountTotal: session.amount_total,
+    currency: session.currency,
+    email,
+    metadata: m,
+    siteUrl: Deno.env.get("SITE_URL") ?? "https://hormyx.io"
+  });
+  if (!payload) return;
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(pixel)}/events?access_token=${encodeURIComponent(token)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        data: [
+          payload
+        ]
+      })
+    });
+    if (!res.ok) console.error("stripe-webhook: Meta CAPI", res.status, (await res.text()).slice(0, 300));
+  } catch (e) {
+    console.error("stripe-webhook: Meta CAPI", e);
+  }
 }
 Deno.serve(async (req) => {
   const signature = req.headers.get("stripe-signature");
@@ -220,6 +304,7 @@ Deno.serve(async (req) => {
     if (counter) await admin.rpc("bump_funnel", {
       p_event: counter
     }).then(() => void 0, () => void 0);
+    if (!seen && event.type === "checkout.session.completed") await onPurchase(event.data.object);
     return new Response(JSON.stringify({
       received: true
     }), {

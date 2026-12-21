@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 
-/** Logo fourni (public/logo.png) + wordmark HORMYX en Unbounded. */
+/** Logo fourni (public/logo.png, réduit en logo-96.png pour la vitesse) + wordmark HORMYX en Unbounded. */
 export function Logo({ size = 36, to = "/" }: { size?: number; to?: string }) {
   return (
     <Link to={to} className="inline-flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="HORMYX, accueil">
       <img
-        src="/logo.png"
+        src="/logo-96.png"
+        decoding="async"
         alt=""
         width={size}
         height={size}
