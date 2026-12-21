@@ -7,6 +7,7 @@
  *   la valeur sont transmis.
  */
 import { getConsent, onConsentChange, type Consent } from "./consent";
+import { logEvent } from "./tunnel";
 
 export type EventName =
   | "landing_view"
@@ -14,6 +15,8 @@ export type EventName =
   | "onboarding_start_age"
   | "landing_cta"
   | `onboarding_step_${string}`
+  | `bilan_step_${number}`
+  | "lead_saved"
   | "onboarding_complete"
   | "plan_view"
   | "account_created"
@@ -117,6 +120,7 @@ export function initAnalytics() {
 }
 
 const META_STANDARD: Partial<Record<string, string>> = {
+  landing_view: "ViewContent",
   account_created: "CompleteRegistration",
   checkout_start: "InitiateCheckout",
   purchase: "Purchase",
@@ -160,12 +164,15 @@ function bumpFunnel(event: string) {
 export function track(event: EventName, props: Props = {}) {
   if (import.meta.env.DEV) console.debug("[track]", event, props);
   bumpFunnel(event);
+  logEvent(event);
   const c = getConsent();
   if (c?.mesure && posthog) posthog.capture(event, props);
   if (c?.publicite && AD_EVENTS.has(event)) {
-    const value = event === "purchase" ? { value: 12.99, currency: "EUR" } : undefined;
+    const value = event === "purchase" ? { value: typeof props.value === "number" ? props.value : 12.99, currency: "EUR" } : undefined;
     const meta = META_STANDARD[event];
-    if (window.fbq) meta ? window.fbq("track", meta, value) : window.fbq("trackCustom", event);
+    // Même event_id que l'envoi serveur (API Conversions) : Meta ne compte l'achat qu'une fois.
+    const dedup = typeof props.event_id === "string" ? { eventID: props.event_id } : undefined;
+    if (window.fbq) meta ? window.fbq("track", meta, value, dedup) : window.fbq("trackCustom", event);
     if (window.ttq) window.ttq.track(TIKTOK_STANDARD[event] ?? event, value);
   }
 }

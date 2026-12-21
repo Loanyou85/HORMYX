@@ -1,7 +1,8 @@
 /**
  * Tâches planifiées (appelées toutes les 15 minutes par pg_cron, voir docs/MISE-EN-LIGNE.md) :
  * 1. rappel quotidien à l'heure choisie : notification, sinon email de secours ;
- * 2. emails d'accompagnement : J+1, J+3, J+7, relance après 4 jours, bilan du dimanche.
+ * 2. emails d'accompagnement : J+1, J+3, J+7, relance après 4 jours, bilan du dimanche ;
+ * 3. relance unique des bilans terminés sans paiement (adresse laissée avec accord), le lendemain.
  * Protégée par l'en-tête x-cron-secret (secret JOBS_SECRET). Chaque message est noté dans
  * message_log AVANT l'envoi : deux appels simultanés ne peuvent pas envoyer deux fois.
  */
@@ -15,6 +16,8 @@ import {
   reminderDue,
   reminderPush,
   renderEmail,
+  renderLeadRelance,
+  EMAIL_WINDOW,
   shiftDay,
   unsubscribeToken,
   weekRecap,
@@ -83,9 +86,10 @@ Deno.serve(async (req) => {
   const pushReady = Boolean(vapid.publicKey && vapid.privateKey);
   const clock = parisClock();
   const today = clock.day;
-  const stats = { rappels_push: 0, rappels_email: 0, emails: 0, push_expires: 0, erreurs: 0 };
+  const stats = { rappels_push: 0, rappels_email: 0, emails: 0, push_expires: 0, relances_bilan: 0, erreurs: 0 };
 
   try {
+    await relanceLeads(site, functionsBase, clock.minutes, stats);
     // Abonnées avec accès, et leur profil
     const { data: subs, error: subErr } = await admin.from("subscriptions").select("user_id, status, paused, created_at");
     if (subErr) throw subErr;
@@ -207,6 +211,46 @@ Deno.serve(async (req) => {
     return Response.json({ ok: false, ...stats }, { status: 500 });
   }
 });
+
+/**
+ * Relance des bilans terminés sans paiement : une seule fois, 20 h à 7 jours après,
+ * entre 10 h et 20 h (heure de Paris), si l'adresse n'a ni payé ni demandé à ne plus rien recevoir.
+ */
+async function relanceLeads(site: string, functionsBase: string, minutes: number, stats: { relances_bilan: number; erreurs: number }) {
+  if (minutes < EMAIL_WINDOW.from || minutes >= EMAIL_WINDOW.to || !Deno.env.get("RESEND_API_KEY")) return;
+  const now = Date.now();
+  const { data, error } = await admin
+    .from("leads")
+    .select("id, email, token")
+    .is("relance_sent_at", null)
+    .is("unsubscribed_at", null)
+    .is("converted_at", null)
+    .lte("created_at", new Date(now - 20 * 3_600_000).toISOString())
+    .gte("created_at", new Date(now - 7 * 86_400_000).toISOString())
+    .limit(50);
+  if (error) {
+    // Table absente tant que la migration « tunnel » n'est pas lancée : on n'empêche pas le reste.
+    console.error("daily-jobs: relance leads", error.message);
+    return;
+  }
+  for (const l of data ?? []) {
+    // Réservation avant l'envoi : deux appels simultanés n'envoient pas deux fois.
+    const { data: claimed } = await admin
+      .from("leads")
+      .update({ relance_sent_at: new Date().toISOString() })
+      .eq("id", l.id)
+      .is("relance_sent_at", null)
+      .select("id");
+    if (!claimed?.length) continue;
+    const unsubscribe = `${site}/desabonnement?lead=${l.token}`;
+    const ok = await sendEmail(l.email as string, renderLeadRelance(site, unsubscribe), `${functionsBase}/email-preferences?lead=${l.token}`).catch(() => false);
+    if (ok) stats.relances_bilan++;
+    else {
+      stats.erreurs++;
+      await admin.from("leads").update({ relance_sent_at: null }).eq("id", l.id);
+    }
+  }
+}
 
 /** Données propres à certains emails (durée de séance, bilan de la semaine). */
 async function extraData(userId: string, kind: EmailKind, today: string) {

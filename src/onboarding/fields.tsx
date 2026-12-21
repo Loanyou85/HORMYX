@@ -152,23 +152,18 @@ export function AgePicker({ value, onChange }: { value: number; onChange: (v: nu
 export function ConsentField({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="space-y-4">
-      <ul className="space-y-2.5 text-[16px]">
-        {[
-          "Hébergées dans l'Union européenne, chiffrées",
-          "Jamais vendues, jamais transmises aux régies publicitaires",
-          "Supprimables à tout moment, avec votre compte",
-        ].map((t) => (
-          <li key={t} className="flex gap-3">
-            <Check size={20} className="mt-0.5 shrink-0 text-success" strokeWidth={2.5} />
+      <ul className="flex flex-wrap gap-2 text-[14px] font-semibold">
+        {["Hébergées en Europe", "Jamais vendues ni partagées", "Supprimables à tout moment"].map((t) => (
+          <li key={t} className="inline-flex items-center gap-1.5 rounded-full bg-cream px-3 py-1.5">
+            <Check size={16} className="text-success" strokeWidth={3} />
             {t}
           </li>
         ))}
       </ul>
-      <label className={`flex cursor-pointer gap-3.5 rounded-[18px] border-2 p-4 ${checked ? "border-cta bg-blush" : "border-transparent bg-cream"}`}>
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[#D81B7F]" />
+      <label className={`flex cursor-pointer gap-3.5 rounded-[18px] border-2 p-4 ${checked ? "border-cta bg-blush" : "border-line bg-surface"}`}>
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-[#D81B7F]" />
         <span className="text-[16px] leading-snug">
-          J'accepte que HORMYX traite mes données de santé (cycle, symptômes, mensurations) dans le seul but de
-          personnaliser mon programme.{" "}
+          J'accepte que HORMYX utilise mes réponses de santé (cycle, symptômes, taille et poids) uniquement pour créer mon plan.{" "}
           <Link to="/legal/donnees-de-sante" target="_blank" className="font-semibold text-cta underline">
             En savoir plus
           </Link>
@@ -307,7 +302,7 @@ export function Generating({ answers, onDone }: { answers: Answers; onDone: () =
       const t = setTimeout(onDone, 700);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => setDone((d) => d + 1), 950);
+    const t = setTimeout(() => setDone((d) => d + 1), 650);
     return () => clearTimeout(t);
   }, [done, steps.length, onDone]);
 

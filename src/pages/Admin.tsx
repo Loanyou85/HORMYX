@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AdminTunnel, type FunnelLine } from "./AdminTunnel";
 import { Link } from "react-router-dom";
 import { Check, Copy, KeyRound, RefreshCw } from "lucide-react";
 import { Button } from "../components/Button";
@@ -110,6 +111,7 @@ export default function Admin() {
   const [days, setDays] = useState(30);
   const [state, setState] = useState<"loading" | "login" | "denied" | "error" | "ok">("loading");
   const [stats, setStats] = useState<Stats | null>(null);
+  const [lines, setLines] = useState<FunnelLine[] | null>(null);
 
   const load = useCallback(async (n: number) => {
     if (!supabase) {
@@ -128,6 +130,9 @@ export default function Admin() {
       return;
     }
     setStats(data as Stats);
+    // Détail du tunnel : absent tant que la migration « tunnel » n'est pas lancée.
+    const detail = await supabase.rpc("admin_funnel", { p_days: n });
+    setLines(detail.error ? null : ((detail.data as { lignes: FunnelLine[] }).lignes ?? []));
     setState("ok");
   }, []);
 
@@ -250,6 +255,8 @@ export default function Admin() {
           </tbody>
         </table>
       </section>
+
+      <AdminTunnel lines={lines} />
 
       <section className="mt-6 rounded-[20px] bg-surface p-5 shadow-soft">
         <h2 className="text-[19px] font-extrabold">Par jour</h2>

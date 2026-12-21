@@ -410,6 +410,28 @@ export function renderEmail(kind: EmailKind | "rappel", d: EmailData): EmailCont
   return { subject: c.subject, html, text };
 }
 
+/**
+ * Relance d'une personne qui a terminé son bilan sans payer (adresse laissée avec son accord).
+ * Volontairement générique : aucune réponse du bilan, aucune donnée de santé dans l'email.
+ */
+export function renderLeadRelance(site: string, unsubscribeUrl: string): EmailContent {
+  const url = `${site}/plan?utm_source=relance&utm_medium=email&utm_campaign=bilan_termine`;
+  const { html, text } = layout({
+    site,
+    preheader: "Il est prêt, à partir de vos réponses.",
+    title: "Votre plan vous attend",
+    paragraphs: [
+      "Bonjour,",
+      "Vous avez terminé votre bilan HORMYX : votre plan est prêt. Vous pouvez le retrouver en un clic, sur le même téléphone ou ordinateur.",
+      "3 gestes par jour, 15 minutes : de quoi manger, des séances à la maison sans matériel, et un journal pour mieux comprendre ce que vous vivez.",
+      "Sans engagement, résiliable en 1 clic.",
+    ],
+    cta: { label: "Voir mon plan", url },
+    footerLink: { label: "Ne plus recevoir d'emails de HORMYX", url: unsubscribeUrl },
+  });
+  return { subject: "Votre plan HORMYX vous attend", html, text };
+}
+
 /** Notification du rappel quotidien. */
 export function reminderPush(prenom: string): { title: string; body: string; url: string } {
   const p = cleanName(prenom);

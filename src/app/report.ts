@@ -107,7 +107,7 @@ export async function buildReport(input: ReportInput): Promise<Blob> {
   // En-tête
   yy += text("Suivi des symptômes", M, 18, { bold: true });
   yy += 2;
-  para(`${input.answers.prenom}${input.answers.age ? `, ${input.answers.age} ans` : ""}`, 12);
+  para([input.answers.prenom, input.answers.age ? `${input.answers.age} ans` : ""].filter(Boolean).join(", "), 12);
   para(`Période : du ${longDate(s.from)} au ${longDate(s.to)} (12 semaines). Créé le ${longDate(input.today)} avec l'application HORMYX.`, 9.5, MUTED);
   yy += 1;
   doc.setFillColor(253, 234, 243);
@@ -276,7 +276,7 @@ export async function buildReport(input: ReportInput): Promise<Blob> {
     doc.setTextColor(...MUTED);
     doc.text(pdfText(`${DISCLAIMER}  -  page ${p}/${pages}`), M, 297 - 10);
   }
-  doc.setProperties({ title: pdfText(`Suivi des symptômes - ${input.answers.prenom}`), creator: "HORMYX" });
+  doc.setProperties({ title: pdfText(`Suivi des symptômes${input.answers.prenom ? ` - ${input.answers.prenom}` : ""}`), creator: "HORMYX" });
   return doc.output("blob");
 }
 

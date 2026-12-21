@@ -21,7 +21,7 @@ import { Orbit } from "../components/Orbit";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { CheckinScreen, CoachScreen, ReportScreen, ScanScreen, TodayScreen, WorkoutScreen } from "../components/mockups/Screens";
 import { Footer } from "../components/Footer";
-import { PRICE, REVIEWS, TRUST_ITEMS } from "../config";
+import { PRICE, QUESTION_COUNT, REVIEWS, TRUST_ITEMS } from "../config";
 import { track } from "../lib/analytics";
 
 const CTA = "/bilan";
@@ -94,7 +94,8 @@ function preselectAge(age: number) {
   try {
     const s = JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? "null");
     if (s?.completed) return;
-    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ stepId: null, completed: false, ...s, answers: { ...s?.answers, age } }));
+    // L'âge compte comme la question 1 : le bilan s'ouvre directement sur la question 2.
+    localStorage.setItem(ONBOARDING_KEY, JSON.stringify({ stepId: null, completed: false, ...s, ageChoisi: true, answers: { ...s?.answers, age } }));
   } catch {
     /* stockage indisponible : le bilan démarre normalement */
   }
@@ -110,7 +111,7 @@ function QuizStart({ source, className = "mt-5" }: { source: string; className?:
   return (
     <div className={`animate-fade-up relative mx-auto max-w-xl rounded-[28px] ${className} bg-surface p-4 text-left shadow-[0_24px_60px_-28px_rgb(216_27_127/.45)] ring-1 ring-line sm:p-7`}>
       <p className="flex items-center justify-between gap-3 text-[13px] font-bold uppercase tracking-[0.1em] text-cta">
-        <span>Votre bilan personnalisé</span>
+        <span>Question 1 sur {QUESTION_COUNT}</span>
         <span className="inline-flex items-center gap-1.5 normal-case tracking-normal text-muted">
           <Clock size={15} /> 2 min
         </span>
@@ -130,7 +131,7 @@ function QuizStart({ source, className = "mt-5" }: { source: string; className?:
         ))}
       </div>
       <p className="mt-3 text-center text-[14px] leading-snug text-muted">
-        11 questions simples, puis votre plan : protéines, séances et priorités.
+        {QUESTION_COUNT} questions simples, puis un aperçu de votre plan : protéines, séances et priorités.
       </p>
     </div>
   );
@@ -558,10 +559,30 @@ function FinalCta() {
   );
 }
 
+/** Précharge le bilan dès le premier geste (ou quand la page est au repos) : il s'ouvre sans attente. */
+function usePrefetchBilan() {
+  useEffect(() => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      void import("../onboarding/Onboarding");
+    };
+    const events = ["pointerdown", "touchstart", "scroll", "keydown"] as const;
+    events.forEach((e) => window.addEventListener(e, go, { once: true, passive: true }));
+    const idle = window.setTimeout(go, 2500);
+    return () => {
+      window.clearTimeout(idle);
+      events.forEach((e) => window.removeEventListener(e, go));
+    };
+  }, []);
+}
+
 export default function Landing() {
   useEffect(() => {
     track("landing_view");
   }, []);
+  usePrefetchBilan();
   return (
     <>
       <Header />

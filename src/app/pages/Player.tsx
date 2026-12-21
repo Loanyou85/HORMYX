@@ -168,7 +168,7 @@ function PlayerInner() {
           <span className="bg-cta-gradient mx-auto grid size-20 place-items-center rounded-full text-white shadow-glow">
             <Check size={40} strokeWidth={3} />
           </span>
-          <h1 className="mt-6 text-[32px] font-extrabold leading-tight">Séance terminée{d.plan ? `, ${d.plan.answers.prenom}` : ""}.</h1>
+          <h1 className="mt-6 text-[32px] font-extrabold leading-tight">Séance terminée{d.plan?.answers.prenom ? `, ${d.plan.answers.prenom}` : ""}.</h1>
           <p className="mt-2 text-[17px] text-muted">
             {w.name} · {w.minutes} min · {workSteps} exercices. Vos muscles vous remercient.
           </p>

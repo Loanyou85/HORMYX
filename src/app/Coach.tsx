@@ -168,7 +168,7 @@ export default function Coach({ onClose }: { onClose: () => void }) {
           {msgs.length === 0 && (
             <div>
               <p className="max-w-[88%] rounded-[20px] rounded-bl-md bg-surface px-4 py-3 text-[16px] leading-relaxed shadow-soft">
-                Bonjour {prenom} ! Posez-moi vos questions sur l'alimentation, les séances, le sommeil ou les bouffées de chaleur. Je réponds en quelques lignes, à partir de votre plan.
+                Bonjour{prenom ? ` ${prenom}` : ""} ! Posez-moi vos questions sur l'alimentation, les séances, le sommeil ou les bouffées de chaleur. Je réponds en quelques lignes, à partir de votre plan.
               </p>
               <p className="mt-5 text-[14px] font-bold text-muted">Pour commencer</p>
               <ul className="mt-2 flex flex-col gap-2">

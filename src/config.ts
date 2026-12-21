@@ -23,4 +23,7 @@ export const SOCIAL = {
 };
 
 export const PRICE = { amount: "12,99", label: "12,99 € / mois" };
+
+/** Nombre de questions du bilan (vérifié par un test contre la liste réelle des étapes). */
+export const QUESTION_COUNT = 10;
 export const DISCLAIMER = "HORMYX est un programme de bien-être et ne remplace pas un avis médical.";

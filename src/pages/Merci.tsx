@@ -42,7 +42,7 @@ export default function Merci() {
             if (!localStorage.getItem(key)) {
               localStorage.setItem(key, "1");
               if (res.created) track("account_created");
-              track("purchase", { value: res.value, currency: res.currency });
+              track("purchase", { value: res.value, currency: res.currency, event_id: `purchase_${sessionId}` });
             }
             await syncLocalPlan().catch(() => null);
             navigate("/plan?debloque=1", { replace: true });

@@ -14,13 +14,14 @@ export default function Unsubscribe() {
   const [params] = useSearchParams();
   const u = params.get("u") ?? "";
   const t = params.get("t") ?? "";
+  const lead = params.get("lead") ?? "";
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [error, setError] = useState("");
 
   const confirm = async () => {
     setState("busy");
     try {
-      await callFunction("email-preferences", { u, t });
+      await callFunction("email-preferences", lead ? { lead } : { u, t });
       setState("done");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Désabonnement impossible");
@@ -28,7 +29,7 @@ export default function Unsubscribe() {
     }
   };
 
-  const valid = Boolean(u && t);
+  const valid = Boolean(lead || (u && t));
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-cream px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
       <Logo size={36} />
@@ -38,7 +39,9 @@ export default function Unsubscribe() {
           <>
             <h1 className="mt-3 text-[26px] font-extrabold leading-tight">C'est fait</h1>
             <p className="mt-3 text-[16px] leading-relaxed">
-              Vous ne recevrez plus les emails d'accompagnement. Votre rappel quotidien, si vous l'avez choisi, se règle dans votre profil.
+              {lead
+                ? "Vous ne recevrez plus d'emails de HORMYX."
+                : "Vous ne recevrez plus les emails d'accompagnement. Votre rappel quotidien, si vous l'avez choisi, se règle dans votre profil."}
             </p>
             <ButtonLink to="/app/profil" variant="soft" block className="mt-6">
               Ouvrir mon profil
@@ -46,7 +49,7 @@ export default function Unsubscribe() {
           </>
         ) : (
           <>
-            <h1 className="mt-3 text-[26px] font-extrabold leading-tight">Ne plus recevoir nos emails d'accompagnement ?</h1>
+            <h1 className="mt-3 text-[26px] font-extrabold leading-tight">{lead ? "Ne plus recevoir d'emails de HORMYX ?" : "Ne plus recevoir nos emails d'accompagnement ?"}</h1>
             <p className="mt-3 text-[16px] leading-relaxed">
               Conseils des premiers jours, relances et bilan du dimanche. Les emails liés à votre compte et à votre abonnement continueront d'arriver.
             </p>

@@ -7,6 +7,8 @@ export interface OnboardingState {
   answers: Answers;
   stepId: string | null;
   completed: boolean;
+  /** Âge choisi sur la page d'accueil : la question 1 est déjà répondue. */
+  ageChoisi?: boolean;
 }
 
 const fresh = (): OnboardingState => ({ answers: { ...emptyAnswers }, stepId: null, completed: false });

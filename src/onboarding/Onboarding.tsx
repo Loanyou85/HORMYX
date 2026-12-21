@@ -1,28 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Lightbulb } from "lucide-react";
 import { Button } from "../components/Button";
 import { track } from "../lib/analytics";
 import type { Answers } from "../lib/plan";
 import { loadOnboarding, saveOnboarding, type OnboardingState } from "../lib/storage";
-import { BLOCKS, STEPS, resolve, type Step } from "./steps";
-import {
-  AgePicker,
-  ConsentField,
-  Generating,
-  NotificationsField,
-  NumberField,
-  OptionCard,
-  ProjectionChart,
-  WaistIllustration,
-  requestNotificationPermission,
-  toggleMulti,
-} from "./fields";
+import { QUESTION_COUNT, STEPS, questionNumber, resolve, type Step } from "./steps";
+import { AgePicker, ConsentField, Generating, NumberField, OptionCard, toggleMulti } from "./fields";
 
 function isValid(step: Step, a: Answers): boolean {
   switch (step.kind) {
-    case "text":
-      return a.prenom.trim().length >= 1;
     case "consent":
       return a.consentementSante;
     case "single":
@@ -36,16 +23,26 @@ function isValid(step: Step, a: Answers): boolean {
   }
 }
 
+/** Premier écran à afficher : l'âge est sauté s'il a été choisi sur la page d'accueil. */
+const firstIndex = (s: OnboardingState) => (s.ageChoisi ? 1 : 0);
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const [state, setState] = useState<OnboardingState>(() => loadOnboarding());
-  const index = Math.max(0, STEPS.findIndex((s) => s.id === state.stepId));
+  const found = STEPS.findIndex((s) => s.id === state.stepId);
+  const index = found >= 0 ? found : firstIndex(state);
   const step = STEPS[index];
   const a = state.answers;
 
   useEffect(() => {
     if (state.stepId === null) track("onboarding_start");
   }, [state.stepId]);
+
+  // Une mesure par écran atteint : la page admin montre à quelle question on abandonne.
+  useEffect(() => {
+    if (index === 1 && state.ageChoisi) track("bilan_step_1"); // âge répondu sur la page d'accueil
+    track(`bilan_step_${index + 1}`);
+  }, [index, state.ageChoisi]);
 
   useEffect(() => {
     saveOnboarding(state);
@@ -69,7 +66,7 @@ export default function Onboarding() {
     goTo(Math.min(index + 1, STEPS.length - 1));
   };
 
-  const back = () => (index === 0 ? navigate("/") : goTo(index - 1));
+  const back = () => (index <= firstIndex(state) ? navigate("/") : goTo(index - 1));
 
   // Choix unique : on passe seule à la question suivante, après un court temps pour voir la sélection.
   const [picked, setPicked] = useState<string | null>(null);
@@ -90,22 +87,17 @@ export default function Onboarding() {
     navigate("/plan", { replace: true });
   }, [navigate]);
 
-  const progress = useMemo(() => (index + 1) / STEPS.length, [index]);
+  const n = questionNumber(index);
+  const progress = step.kind === "generating" ? 1 : n / QUESTION_COUNT;
+  const label =
+    step.kind === "generating" ? "Votre plan" : step.kind === "consent" ? "Avant les questions santé" : `Question ${Math.max(1, n)} sur ${QUESTION_COUNT}`;
   const title = resolve(step.title, a);
   const subtitle = resolve(step.subtitle, a);
   const valid = isValid(step, a);
 
-  const enableReminders = async () => {
-    const granted = await requestNotificationPermission();
-    set("rappels", { ...a.rappels, actives: granted });
-    next();
-  };
-
-  const isInfo = step.kind === "info";
-
   return (
-    <div className={`flex min-h-dvh flex-col ${isInfo ? "bg-cream" : "bg-bg"}`}>
-      {/* Barre haute : retour + progression */}
+    <div className="flex min-h-dvh flex-col bg-bg">
+      {/* Barre haute : retour + progression honnête (questions réelles, pas les écrans) */}
       <header className="sticky top-0 z-10 bg-inherit pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-16 max-w-md items-center gap-3 px-4">
           {step.kind !== "generating" ? (
@@ -119,32 +111,36 @@ export default function Onboarding() {
             <div
               className="h-1.5 overflow-hidden rounded-full bg-blush"
               role="progressbar"
-              aria-valuemin={1}
-              aria-valuemax={STEPS.length}
-              aria-valuenow={index + 1}
-              aria-label={`Étape ${index + 1} sur ${STEPS.length}`}
+              aria-valuemin={0}
+              aria-valuemax={QUESTION_COUNT}
+              aria-valuenow={Math.max(1, n)}
+              aria-label={label}
             >
               <div className="bg-brand h-full rounded-full transition-[width] duration-500" style={{ width: `${progress * 100}%` }} />
             </div>
-            <p className="mt-1.5 text-[13px] font-semibold text-muted">{BLOCKS[step.block]}</p>
+            <p className="mt-1.5 text-[13px] font-semibold text-muted">{label}</p>
           </div>
           <span className="size-12" />
         </div>
       </header>
 
       <main key={step.id} className="animate-fade-up mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-36">
-        {isInfo ? (
-          <div className="flex flex-1 flex-col justify-center py-10">
-            <h1 className="text-brand text-[38px] font-extrabold leading-[1.1]">{title}</h1>
-            <p className="mt-5 text-[21px] font-semibold leading-snug">{subtitle}</p>
-            {step.source && <p className="mt-6 text-[14px] text-muted">{step.source}</p>}
+        {step.kind === "insight" ? (
+          <div className="flex flex-1 flex-col justify-center py-8">
+            <div className="rounded-[24px] bg-surface p-6 shadow-soft ring-1 ring-line">
+              <span className="bg-cta-gradient grid size-12 place-items-center rounded-2xl text-white">
+                <Lightbulb size={24} />
+              </span>
+              <p className="mt-4 text-[14px] font-bold uppercase tracking-[0.08em] text-cta">{title}</p>
+              <p className="mt-2 text-[21px] font-bold leading-snug">{subtitle}</p>
+            </div>
           </div>
         ) : (
           <>
             <h1 className="mt-4 text-[28px] font-extrabold leading-tight">{title}</h1>
             {subtitle && <p className="mt-2 text-[17px] leading-relaxed text-muted">{subtitle}</p>}
             <div className="mt-7">
-              <StepBody step={step} answers={a} set={set} patch={patch} onDone={finish} onSubmit={next} onPicked={() => setPicked(step.id)} />
+              <StepBody step={step} answers={a} set={set} patch={patch} onDone={finish} onPicked={() => setPicked(step.id)} />
             </div>
           </>
         )}
@@ -152,35 +148,10 @@ export default function Onboarding() {
 
       {step.kind !== "generating" && (
         <footer className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-t from-bg via-bg to-bg/0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
-          <div className="mx-auto max-w-md space-y-1 px-5">
-            {step.kind === "notifications" ? (
-              <>
-                <Button block arrow onClick={enableReminders}>
-                  Activer mon rappel
-                </Button>
-                <Button block variant="ghost" onClick={next}>
-                  Plus tard
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button block arrow onClick={next} disabled={!valid}>
-                  Continuer
-                </Button>
-                {step.kind === "waist" && (
-                  <Button
-                    block
-                    variant="ghost"
-                    onClick={() => {
-                      set("tourTailleCm", null);
-                      next();
-                    }}
-                  >
-                    Je le ferai plus tard
-                  </Button>
-                )}
-              </>
-            )}
+          <div className="mx-auto max-w-md px-5">
+            <Button block arrow onClick={next} disabled={!valid}>
+              {step.kind === "consent" ? "J'accepte et je continue" : "Continuer"}
+            </Button>
           </div>
         </footer>
       )}
@@ -194,7 +165,6 @@ function StepBody({
   set,
   patch,
   onDone,
-  onSubmit,
   onPicked,
 }: {
   step: Step;
@@ -202,30 +172,9 @@ function StepBody({
   set: <K extends keyof Answers>(k: K, v: Answers[K]) => void;
   patch: (values: Partial<Answers>) => void;
   onDone: () => void;
-  onSubmit: () => void;
   onPicked: () => void;
 }) {
   switch (step.kind) {
-    case "text":
-      return (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-          }}
-        >
-          <input
-            autoFocus
-            autoComplete="given-name"
-            maxLength={30}
-            value={a.prenom}
-            onChange={(e) => set("prenom", e.target.value.replace(/^\s+/, ""))}
-            placeholder="Votre prénom"
-            aria-label="Votre prénom"
-            className="h-16 w-full rounded-[18px] border-2 border-transparent bg-cream px-5 text-[22px] font-bold outline-none placeholder:font-semibold placeholder:text-muted/60 focus:border-cta"
-          />
-        </form>
-      );
     case "age":
       return <AgePicker value={a.age} onChange={(v) => set("age", v)} />;
     case "consent":
@@ -239,11 +188,7 @@ function StepBody({
             <OptionCard
               key={o.value}
               option={o}
-              selected={
-                o.sets
-                  ? Object.entries(o.sets).every(([k, v]) => a[k as keyof Answers] === v)
-                  : String(current) === o.value
-              }
+              selected={o.sets ? Object.entries(o.sets).every(([k, v]) => a[k as keyof Answers] === v) : String(current) === o.value}
               onClick={() => {
                 if (o.sets) patch(o.sets);
                 else set(field, (step.numeric ? Number(o.value) : o.value) as never);
@@ -285,17 +230,6 @@ function StepBody({
           <NumberField label="Poids" unit="kg" value={a.poidsKg} onChange={(v) => set("poidsKg", v)} min={35} max={220} />
         </div>
       );
-    case "waist":
-      return (
-        <div className="space-y-5">
-          <WaistIllustration />
-          <NumberField label="Tour de taille" unit="cm" value={a.tourTailleCm} onChange={(v) => set("tourTailleCm", v)} min={50} max={180} />
-        </div>
-      );
-    case "projection":
-      return <ProjectionChart />;
-    case "notifications":
-      return <NotificationsField value={a.rappels} onChange={(v) => set("rappels", v)} />;
     case "generating":
       return <Generating answers={a} onDone={onDone} />;
     default:

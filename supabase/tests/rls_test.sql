@@ -237,6 +237,67 @@ begin
 end $$;
 reset role;
 
+-- Tunnel : événements anonymes et emails laissés (aucune lecture depuis le navigateur)
+set role anon;
+select public.log_event('aaaaaaaa-0000-0000-0000-000000000001', 'landing_view', 'facebook', 'paid', 'bilan', null, 'l.instagram.com', 'instagram', 'B');
+select public.log_event('aaaaaaaa-0000-0000-0000-000000000001', 'landing_view');
+select public.log_event('aaaaaaaa-0000-0000-0000-000000000001', 'bilan_step_3', 'facebook', null, null, null, null, 'instagram', 'B');
+select public.log_event('aaaaaaaa-0000-0000-0000-000000000001', 'nimporte_quoi');
+select public.log_event('aaaaaaaa-0000-0000-0000-000000000002', 'landing_view', null, null, null, null, null, 'pirate', 'Z');
+select public.save_lead('  Claire@Exemple.fr ', 'aaaaaaaa-0000-0000-0000-000000000001');
+select public.save_lead('claire@exemple.fr', null);
+do $$ begin
+  assert (select count(*) from public.funnel_events) = 0, 'événements lisibles par une visiteuse';
+  assert (select count(*) from public.leads) = 0, 'emails lisibles par une visiteuse';
+  begin
+    perform public.save_lead('pas-un-email', null);
+    raise exception 'email invalide accepté';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.funnel_events where session_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 2, 'dédoublonnage par session';
+  assert (select in_app from public.funnel_events where session_id = 'aaaaaaaa-0000-0000-0000-000000000002') is null, 'navigateur hors liste';
+  assert (select variant from public.funnel_events where session_id = 'aaaaaaaa-0000-0000-0000-000000000002') is null, 'variante hors liste';
+  assert (select count(*) from public.leads) = 1, 'email en double';
+  assert (select email from public.leads) = 'claire@exemple.fr', 'email normalisé';
+  assert (select session_id from public.leads) = 'aaaaaaaa-0000-0000-0000-000000000001', 'session conservée';
+end $$;
+set role anon;
+do $$
+declare tok uuid;
+begin
+  assert public.lead_unsubscribe('00000000-0000-0000-0000-000000000000') = false, 'jeton inconnu accepté';
+end $$;
+reset role;
+do $$ declare tok uuid := (select token from public.leads limit 1); begin
+  set local role anon;
+  assert public.lead_unsubscribe(tok) = true, 'désabonnement par jeton';
+end $$;
+reset role;
+do $$ begin
+  assert (select unsubscribed_at from public.leads) is not null, 'désabonnement enregistré';
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  begin
+    perform public.admin_funnel(30);
+    raise exception 'admin_funnel accessible sans être admin';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare s jsonb;
+begin
+  s := public.admin_funnel(30);
+  assert jsonb_array_length(s->'lignes') = 3, 'admin_funnel : lignes';
+  assert exists (select 1 from jsonb_array_elements(s->'lignes') l where l->>'event' = 'bilan_step_3' and l->>'source' = 'facebook' and l->>'in_app' = 'instagram' and l->>'variant' = 'B'), 'admin_funnel : détail';
+end $$;
+reset role;
+
 -- Suppression du compte : tout part en cascade
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 do $$ begin

@@ -122,7 +122,7 @@ export default function Today() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title={`Bonjour ${plan.answers.prenom}`}
+        title={plan.answers.prenom ? `Bonjour ${plan.answers.prenom}` : "Bonjour"}
         subtitle={frenchDate(d.today)}
       />
 

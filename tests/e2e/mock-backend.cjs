@@ -25,7 +25,9 @@ http.createServer((req, res) => {
     switch (url.pathname) {
       case '/functions/v1/create-checkout-session':
         if (json.renonciation !== true) return send(400, { error: 'Renonciation requise' });
-        return send(200, { url: `http://localhost:${PORT}/fake-checkout` });
+        state.checkoutBody = json;
+        // Comme le vrai serveur : seule la variante A est active ici (OFFRES non réglé).
+        return send(200, { url: `http://localhost:${PORT}/fake-checkout`, variant: 'A', formule: json.formule === 'annuel' ? 'annuel' : 'mensuel' });
       case '/fake-checkout':
         res.writeHead(302, { Location: `${SITE}/merci?session_id=cs_test_123` }); return res.end();
       case '/functions/v1/claim-checkout':
@@ -62,6 +64,24 @@ http.createServer((req, res) => {
         return rows(state.paused ? [{ id: 'sub_1' }] : []);
       case '/rest/v1/push_subscriptions':
         return send(201);
+      case '/rest/v1/rpc/log_event':
+        state.events = (state.events || []).concat(json); return send(204);
+      case '/rest/v1/rpc/save_lead':
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(json.p_email || '')) return send(400, { code: '22023', message: 'Adresse email invalide' });
+        state.lead = json; return send(204);
+      case '/rest/v1/rpc/admin_funnel':
+        if (!state.admin) return send(403, { code: '42501', message: 'Accès réservé' });
+        return send(200, { depuis: '2026-11-20', lignes: [
+          { event: 'landing_view', source: 'facebook', in_app: 'instagram', variant: 'A', n: 100 },
+          { event: 'bilan_step_1', source: 'facebook', in_app: 'instagram', variant: 'A', n: 40 },
+          { event: 'bilan_step_2', source: 'facebook', in_app: 'instagram', variant: 'A', n: 35 },
+          { event: 'onboarding_complete', source: 'facebook', in_app: 'instagram', variant: 'A', n: 20 },
+          { event: 'paywall_view', source: 'facebook', in_app: 'instagram', variant: 'A', n: 18 },
+          { event: 'purchase', source: 'facebook', in_app: 'instagram', variant: 'A', n: 2 },
+          { event: 'landing_view', source: 'direct', in_app: '', variant: 'B', n: 50 },
+          { event: 'paywall_view', source: 'direct', in_app: '', variant: 'B', n: 10 },
+          { event: 'purchase', source: 'direct', in_app: '', variant: 'B', n: 1 },
+        ] });
       case '/rest/v1/rpc/bump_funnel':
         state.funnel = (state.funnel || []).concat(json.p_event); return send(204);
       case '/rest/v1/rpc/admin_stats':

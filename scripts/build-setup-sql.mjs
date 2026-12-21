@@ -11,6 +11,7 @@ const idempotent = (sql) =>
   sql
     .replace(/^create table public\.(\w+) \(/gm, (_, t) => (tables.push(t), `create table if not exists public.${t} (`))
     .replace(/^create index (\w+) on/gm, "create index if not exists $1 on")
+    .replace(/^create unique index (\w+) on/gm, "create unique index if not exists $1 on")
     .replace(/^create trigger (\w+) (before|after) (\w+) on ([\w.]+)/gm, "drop trigger if exists $1 on $4;\ncreate trigger $1 $2 $3 on $4")
     .replace(/^create policy ("[^"]+") on ([\w.]+)/gm, "drop policy if exists $1 on $2;\ncreate policy $1 on $2");
 

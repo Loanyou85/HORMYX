@@ -160,8 +160,8 @@ export default function Profile() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title={answers.prenom}
-        subtitle={email || "Mon profil"}
+        title={answers.prenom || "Mon profil"}
+        subtitle={email || ""}
         action={
           <Link to="/app" aria-label="Retour" className="grid size-12 shrink-0 place-items-center rounded-full bg-surface shadow-soft">
             <ChevronLeft size={22} />
