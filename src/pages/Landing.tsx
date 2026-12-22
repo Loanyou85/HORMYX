@@ -21,7 +21,7 @@ import { Orbit } from "../components/Orbit";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { CheckinScreen, CoachScreen, ReportScreen, ScanScreen, TodayScreen, WorkoutScreen } from "../components/mockups/Screens";
 import { Footer } from "../components/Footer";
-import { FONDATEUR, PHOTOS, PRICE, QUESTION_COUNT, REVIEWS, SHOW_PLACEHOLDERS, TRUST_ITEMS } from "../config";
+import { estRempli, FONDATEUR, FONDATEUR_PRET, PHOTOS, PRICE, QUESTION_COUNT, REVIEWS, SHOW_PLACEHOLDERS, TRUST_ITEMS, type Review } from "../config";
 import { track } from "../lib/analytics";
 
 const CTA = "/bilan";
@@ -199,6 +199,19 @@ function FloatChip({ className, icon: Icon, children, delay = "0s" }: { classNam
   );
 }
 
+/** « Créé par [Prénom], [rôle], avec [expert] » : masquée en production tant que FONDATEUR n'est pas rempli. */
+function CreePar() {
+  if (!FONDATEUR_PRET && !SHOW_PLACEHOLDERS) return null;
+  const f = FONDATEUR;
+  const expert = f.expert.trim() ? `, avec ${f.expert}` : "";
+  return (
+    <p className="mx-auto mt-4 max-w-xl text-[15px] font-semibold leading-snug text-white/85 sm:text-[16px]">
+      Créé par {f.prenom}, {f.role}
+      {expert}
+    </p>
+  );
+}
+
 function Hero() {
   const facts = [
     { icon: Clock, t: "Bilan en 2 minutes" },
@@ -231,6 +244,8 @@ function Hero() {
         </p>
 
         <QuizStart source="hero" className="mt-6 text-ink" />
+
+        <CreePar />
 
         <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[15px] font-semibold text-white/85 sm:text-[17px]">
           {facts.map((f) => (
@@ -465,28 +480,45 @@ function Photo({ slot, className }: { slot: keyof typeof PHOTOS; className: stri
   return <img src={p.src} alt={p.alt} loading="lazy" decoding="async" className={`object-cover ${className}`} />;
 }
 
-/** Qui est derrière HORMYX : masquée tant que FONDATEUR n'est pas rempli avec une vraie personne. */
+/** Qui est derrière HORMYX : masquée en production tant que FONDATEUR contient des [crochets]. */
 function Fondateur() {
+  if (!FONDATEUR_PRET && !SHOW_PLACEHOLDERS) return null;
   const f = FONDATEUR;
-  if (!f.nom || !f.histoire) {
-    return SHOW_PLACEHOLDERS ? (
-      <section className="py-16">
-        <Container>
-          <ToFill label="Qui est derrière HORMYX : nom, rôle, photo, histoire en 3 lignes (config.ts > FONDATEUR)" className="mx-auto max-w-2xl" />
-        </Container>
-      </section>
-    ) : null;
-  }
+  const nomComplet = `${f.prenom} ${f.nom}`;
   return (
-    <section className="py-20">
+    <section className="py-16 sm:py-20">
       <Container>
-        <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[28px] bg-surface p-7 text-center shadow-soft sm:flex-row sm:text-left">
-          {f.photo && <img src={f.photo} alt={f.nom} loading="lazy" decoding="async" className="size-32 shrink-0 rounded-full object-cover" />}
-          <div>
-            <Eyebrow>Qui est derrière HORMYX</Eyebrow>
-            <p className="mt-3 text-[22px] font-extrabold">{f.nom}</p>
-            {f.role && <p className="text-[16px] font-semibold text-muted">{f.role}</p>}
-            <p className="mt-3 text-[17px] leading-relaxed">{f.histoire}</p>
+        <div className="mx-auto max-w-2xl text-center">
+          <h2 className="text-[32px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[44px]">Qui est derrière HORMYX</h2>
+        </div>
+        <div className="mx-auto mt-8 flex max-w-3xl flex-col items-center gap-5 rounded-[28px] bg-surface p-6 text-center shadow-soft ring-1 ring-line sm:flex-row sm:items-start sm:gap-7 sm:p-8 sm:text-left">
+          {f.photo ? (
+            <img
+              src={f.photo}
+              alt={`${nomComplet}, fondatrice de HORMYX`}
+              loading="lazy"
+              decoding="async"
+              width={128}
+              height={128}
+              className="size-28 shrink-0 rounded-full object-cover ring-4 ring-blush sm:size-32"
+            />
+          ) : (
+            <div
+              role="img"
+              aria-label={`${nomComplet}, fondatrice de HORMYX`}
+              className="grid size-28 shrink-0 place-items-center rounded-full bg-blush text-[40px] font-extrabold text-cta ring-4 ring-blush sm:size-32"
+            >
+              {SHOW_PLACEHOLDERS && !f.photo ? <span className="px-3 text-center text-[13px] leading-tight">[photo ronde]</span> : f.prenom.charAt(0)}
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="text-[22px] font-extrabold leading-tight">{nomComplet}</p>
+            <p className="mt-1 text-[16px] font-semibold text-cta">{f.role}</p>
+            <p className="mt-3 text-[17px] leading-relaxed">
+              J'ai créé HORMYX parce que {f.raison}.
+              {f.expert.trim() && <> Le programme a été construit avec {f.expert}.</>}
+              {f.complement.trim() && <> {f.complement}</>}
+            </p>
           </div>
         </div>
       </Container>
@@ -494,34 +526,48 @@ function Fondateur() {
   );
 }
 
+/** Seuls les avis entièrement remplis (sans [crochets]) sont affichés. */
+function avisReels(liste: Review[]) {
+  return liste.filter(
+    (r) => r.age > 0 && estRempli(r.prenom) && estRempli(r.citation) && (r.resultat === undefined || r.resultat.trim() === "" || estRempli(r.resultat)),
+  );
+}
+
+/** « Elles ont testé HORMYX » : uniquement des retours réels (config.ts > REVIEWS). Masqué en production si vide. */
 function Reviews() {
-  // Masquée tant qu'il n'y a pas de vrais avis (config.ts > REVIEWS).
-  if (REVIEWS.length === 0) {
-    return SHOW_PLACEHOLDERS ? (
-      <section className="bg-cream py-16">
-        <Container>
-          <ToFill label="témoignages réels uniquement, avec accord écrit (config.ts > REVIEWS)" className="mx-auto max-w-2xl" />
-        </Container>
-      </section>
-    ) : null;
-  }
+  const avis = avisReels(REVIEWS);
+  if (avis.length === 0 && !SHOW_PLACEHOLDERS) return null;
   return (
-    <section className="bg-cream py-20">
+    <section className="bg-cream py-16 sm:py-20">
       <Container>
-        <h2 className="text-center text-[34px] font-extrabold tracking-[-0.03em] sm:text-[50px]">Elles utilisent HORMYX</h2>
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {REVIEWS.map((r) => (
-            <figure key={r.prenom + r.age} className="rounded-[20px] bg-surface p-7 shadow-soft">
-              <blockquote className="text-[16px] leading-relaxed">« {r.texte} »</blockquote>
-              <figcaption className="mt-5 flex items-center gap-3">
-                {r.photo && <img src={r.photo} alt="" className="size-11 rounded-full object-cover" />}
-                <span className="font-bold">
-                  {r.prenom}, {r.age} ans
-                </span>
-              </figcaption>
-            </figure>
-          ))}
+        <h2 className="text-center text-[32px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[44px]">Elles ont testé HORMYX</h2>
+        <div className="mx-auto mt-8 grid max-w-5xl gap-4 md:grid-cols-3 md:gap-5">
+          {avis.length > 0
+            ? avis.map((r) => (
+                <figure key={r.prenom + r.age + r.citation} className="flex flex-col rounded-[24px] bg-surface p-6 shadow-soft ring-1 ring-line">
+                  <blockquote className="text-[17px] leading-relaxed">« {r.citation} »</blockquote>
+                  {r.resultat?.trim() && (
+                    <p className="mt-4 inline-flex self-start rounded-full bg-blush px-3 py-1.5 text-[15px] font-bold text-cta">{r.resultat}</p>
+                  )}
+                  <figcaption className="mt-5 flex items-center gap-3">
+                    {r.photo && <img src={r.photo} alt="" loading="lazy" decoding="async" className="size-11 rounded-full object-cover" />}
+                    <span className="text-[16px] font-bold">
+                      {r.prenom}, {r.age} ans
+                    </span>
+                  </figcaption>
+                </figure>
+              ))
+            : [1, 2, 3].map((n) => (
+                <ToFill
+                  key={n}
+                  label={`témoignage réel n° ${n} : prénom, âge, sa phrase mot pour mot, résultat concret si elle l'a donné (config.ts > REVIEWS)`}
+                  className="min-h-40"
+                />
+              ))}
         </div>
+        {avis.length > 0 && (
+          <p className="mt-6 text-center text-[14px] text-muted">Témoignages d'utilisatrices, publiés avec leur accord. Les ressentis varient d'une personne à l'autre.</p>
+        )}
       </Container>
     </section>
   );

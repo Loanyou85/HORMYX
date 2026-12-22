@@ -10,11 +10,20 @@ export const TRUST_ITEMS: string[] = [];
 export interface Review {
   prenom: string;
   age: number;
-  texte: string;
+  citation: string; // une seule phrase, mot pour mot, telle que l'utilisatrice l'a écrite
+  resultat?: string; // résultat concret, seulement si elle l'a donné elle-même (aucune promesse médicale)
   photo?: string; // photo dont l'utilisation a été autorisée par écrit
 }
-/** Avis réels uniquement, avec accord écrit de la personne. [À REMPLIR] */
-export const REVIEWS: Review[] = [];
+/**
+ * « Elles ont testé HORMYX » : retours RÉELS de vos utilisatrices actuelles, avec leur accord écrit.
+ * Aucun faux avis. Tant que la liste est vide, le bloc est masqué en production.
+ * Pour en ajouter un, décommentez une ligne et remplacez TOUS les crochets par les vraies informations.
+ */
+export const REVIEWS: Review[] = [
+  // { prenom: "[Prénom]", age: 0 /* [âge réel] */, citation: "[sa phrase, mot pour mot]", resultat: "[résultat concret qu'elle a donné, sinon supprimer cette clé]" },
+  // { prenom: "[Prénom]", age: 0 /* [âge réel] */, citation: "[sa phrase, mot pour mot]", resultat: "[résultat concret qu'elle a donné, sinon supprimer cette clé]" },
+  // { prenom: "[Prénom]", age: 0 /* [âge réel] */, citation: "[sa phrase, mot pour mot]", resultat: "[résultat concret qu'elle a donné, sinon supprimer cette clé]" },
+];
 
 /**
  * Photos de vraies femmes de 45 à 60 ans, avec droit à l'image signé. [À REMPLIR]
@@ -26,13 +35,35 @@ export const PHOTOS: Record<"hero" | "probleme", { src: string; alt: string }> =
   probleme: { src: "", alt: "" },
 };
 
-/** « Qui est derrière HORMYX » : vraie personne uniquement, aucun titre ni diplôme inventé. [À REMPLIR] Vide = section masquée. */
+/**
+ * « Qui est derrière HORMYX » et la ligne « Créé par … » du premier écran.
+ * Vraie personne uniquement, aucun titre ni diplôme inventé. [À REMPLIR]
+ * Tant qu'un champ contient encore des [crochets], la section et la ligne sont masquées en production.
+ */
 export const FONDATEUR = {
-  nom: "",
-  role: "", // ex. « Fondatrice » ; un diplôme seulement s'il est réel et vérifiable
-  photo: "", // chemin dans public/photos/
-  histoire: "", // 3 lignes maximum
+  prenom: "[Prénom]",
+  nom: "[Nom]",
+  role: "[rôle, ex. fondatrice de HORMYX]", // un diplôme seulement s'il est réel et vérifiable
+  photo: "", // photo carrée dans public/photos/, ex. "/photos/fondatrice.webp" (sans photo : cercle avec l'initiale)
+  raison: "[raison personnelle réelle]", // suite de « J'ai créé HORMYX parce que … »
+  // Suite de « Le programme a été construit avec … ». Uniquement si c'est vrai ; sinon mettez "" et la phrase disparaît.
+  expert: "[nom et métier de l'expert : diététicienne, coach APA, médecin… uniquement si c'est vrai]",
+  complement: "", // 3e phrase facultative, à la première personne
 };
+
+/** Vrai quand le texte est rempli : non vide et sans [crochets] à remplir. */
+export function estRempli(texte: string): boolean {
+  return texte.trim() !== "" && !/\[[^\]]*\]/.test(texte);
+}
+
+/** La fondatrice n'apparaît que si tous ses champs obligatoires sont remplis (l'expert est facultatif). */
+export const FONDATEUR_PRET =
+  estRempli(FONDATEUR.prenom) &&
+  estRempli(FONDATEUR.nom) &&
+  estRempli(FONDATEUR.role) &&
+  estRempli(FONDATEUR.raison) &&
+  (FONDATEUR.expert.trim() === "" || estRempli(FONDATEUR.expert)) &&
+  (FONDATEUR.complement.trim() === "" || estRempli(FONDATEUR.complement));
 
 /** Montre les emplacements [À REMPLIR] : en développement, ou sur un aperçu Vercel avec VITE_AFFICHER_EMPLACEMENTS=true. */
 export const SHOW_PLACEHOLDERS = import.meta.env.DEV || import.meta.env.VITE_AFFICHER_EMPLACEMENTS === "true";
