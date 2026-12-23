@@ -4,7 +4,7 @@
  * d'arrivée des événements n'a donc pas d'importance, et rejouer est sans effet.
  */
 import Stripe from "npm:stripe@23";
-import { syncSubscription } from "../_shared/accounts.ts";
+import { retrieveOwnSubscription, syncSubscription } from "../_shared/accounts.ts";
 import { admin, stripe } from "../_shared/clients.ts";
 import { env } from "../_shared/http.ts";
 import { SUBSCRIPTION_EVENTS } from "../_shared/stripe-sync.ts";
@@ -45,13 +45,16 @@ Deno.serve(async (req) => {
 
   try {
     const { data: seen } = await admin.from("stripe_events").select("id").eq("id", event.id).maybeSingle();
+    // Compte Stripe partagé : un paiement d'un autre site ne crée ni compte ni achat ici.
+    let own = false;
     if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const subId = subscriptionIdOf(event);
-      if (subId) await syncSubscription(subId);
+      own = Boolean(subId && (await retrieveOwnSubscription(subId)));
+      if (subId && own) await syncSubscription(subId);
     }
     await admin.from("stripe_events").upsert({ id: event.id, type: event.type }, { onConflict: "id", ignoreDuplicates: true });
     // Compteurs anonymes de la page admin (une seule fois par événement, sans bloquer le webhook).
-    const counter = !seen && FUNNEL_EVENTS[event.type];
+    const counter = own && !seen && FUNNEL_EVENTS[event.type];
     if (counter) await admin.rpc("bump_funnel", { p_event: counter }).then(() => undefined, () => undefined);
     return new Response(JSON.stringify({ received: true }), { headers: { "Content-Type": "application/json" } });
   } catch (e) {

@@ -13,7 +13,7 @@ export interface StripeSubscriptionLike {
   pause_collection?: { behavior: string } | null;
   current_period_end?: number;
   metadata?: Record<string, string>;
-  items: { data: Array<{ price?: { id: string } | null; current_period_end?: number }> };
+  items: { data: Array<{ price?: { id: string; product?: string | { id: string } | null } | null; current_period_end?: number }> };
 }
 
 export interface SubscriptionRow {
@@ -46,6 +46,17 @@ export function subscriptionToRow(sub: StripeSubscriptionLike, userId: string): 
     paused: Boolean(sub.pause_collection) || sub.status === "paused",
     canceled_at: iso(sub.canceled_at),
   };
+}
+
+/**
+ * Le compte Stripe est partagé avec d'autres sites : seuls les abonnements au
+ * produit HORMYX concernent cette base (quel que soit le prix, ancien ou nouveau).
+ */
+export function isForProduct(sub: Pick<StripeSubscriptionLike, "items">, productId: string): boolean {
+  return sub.items.data.some((item) => {
+    const product = item.price?.product;
+    return (typeof product === "string" ? product : product?.id) === productId;
+  });
 }
 
 export const ACTIVE_STATUSES = ["active", "trialing"];

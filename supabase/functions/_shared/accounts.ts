@@ -1,6 +1,7 @@
 import type Stripe from "npm:stripe@23";
 import { admin, stripe } from "./clients.ts";
-import { customerId, grantsAccess, subscriptionToRow, type StripeSubscriptionLike } from "./stripe-sync.ts";
+import { env } from "./http.ts";
+import { customerId, grantsAccess, isForProduct, subscriptionToRow, type StripeSubscriptionLike } from "./stripe-sync.ts";
 
 /** Marqueur posé sur le client Stripe quand l'abonnée supprime son compte. */
 export const DELETED_FLAG = "hormyx_deleted";
@@ -51,13 +52,30 @@ async function findUserIdByEmail(email: string): Promise<string | undefined> {
   return undefined;
 }
 
+let productId: string | null = null;
+/** Produit Stripe HORMYX, déduit du prix en vente (STRIPE_PRICE_ID). */
+async function hormyxProductId(): Promise<string> {
+  if (!productId) {
+    const { product } = await stripe.prices.retrieve(env("STRIPE_PRICE_ID"));
+    productId = typeof product === "string" ? product : product.id;
+  }
+  return productId;
+}
+
+/** Relit l'abonnement chez Stripe ; null s'il appartient à un autre site du même compte Stripe. */
+export async function retrieveOwnSubscription(subscriptionId: string): Promise<Stripe.Subscription | null> {
+  const [sub, product] = await Promise.all([stripe.subscriptions.retrieve(subscriptionId), hormyxProductId()]);
+  return isForProduct(sub as unknown as StripeSubscriptionLike, product) ? sub : null;
+}
+
 /**
  * Relit l'abonnement chez Stripe (source de vérité) et l'enregistre.
- * Renvoie null quand le compte a été supprimé et que l'abonnement ne donne plus
+ * Renvoie null quand l'abonnement concerne un autre site, ou quand le compte a été supprimé et que l'abonnement ne donne plus
  * accès (les derniers événements Stripe arrivent après la suppression : on les ignore).
  */
 export async function syncSubscription(subscriptionId: string) {
-  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const sub = await retrieveOwnSubscription(subscriptionId);
+  if (!sub) return null;
   const cid = customerId(sub.customer as StripeSubscriptionLike["customer"]);
   const customer = (await stripe.customers.retrieve(cid)) as Stripe.Customer | Stripe.DeletedCustomer;
   const gone = ("deleted" in customer && customer.deleted) || Boolean((customer as Stripe.Customer).metadata?.[DELETED_FLAG]);

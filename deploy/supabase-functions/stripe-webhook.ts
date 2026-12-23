@@ -66,6 +66,12 @@ function subscriptionToRow(sub, userId) {
     canceled_at: iso(sub.canceled_at)
   };
 }
+function isForProduct(sub, productId2) {
+  return sub.items.data.some((item) => {
+    const product = item.price?.product;
+    return (typeof product === "string" ? product : product?.id) === productId2;
+  });
+}
 var ACTIVE_STATUSES = [
   "active",
   "trialing"
@@ -147,8 +153,24 @@ async function findUserIdByEmail(email) {
   }
   return void 0;
 }
+var productId = null;
+async function hormyxProductId() {
+  if (!productId) {
+    const { product } = await stripe.prices.retrieve(env("STRIPE_PRICE_ID"));
+    productId = typeof product === "string" ? product : product.id;
+  }
+  return productId;
+}
+async function retrieveOwnSubscription(subscriptionId) {
+  const [sub, product] = await Promise.all([
+    stripe.subscriptions.retrieve(subscriptionId),
+    hormyxProductId()
+  ]);
+  return isForProduct(sub, product) ? sub : null;
+}
 async function syncSubscription(subscriptionId) {
-  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const sub = await retrieveOwnSubscription(subscriptionId);
+  if (!sub) return null;
   const cid = customerId(sub.customer);
   const customer = await stripe.customers.retrieve(cid);
   const gone = "deleted" in customer && customer.deleted || Boolean(customer.metadata?.[DELETED_FLAG]);
@@ -205,9 +227,11 @@ Deno.serve(async (req) => {
   }
   try {
     const { data: seen } = await admin.from("stripe_events").select("id").eq("id", event.id).maybeSingle();
+    let own = false;
     if (SUBSCRIPTION_EVENTS.has(event.type)) {
       const subId = subscriptionIdOf(event);
-      if (subId) await syncSubscription(subId);
+      own = Boolean(subId && await retrieveOwnSubscription(subId));
+      if (subId && own) await syncSubscription(subId);
     }
     await admin.from("stripe_events").upsert({
       id: event.id,
@@ -216,7 +240,7 @@ Deno.serve(async (req) => {
       onConflict: "id",
       ignoreDuplicates: true
     });
-    const counter = !seen && FUNNEL_EVENTS[event.type];
+    const counter = own && !seen && FUNNEL_EVENTS[event.type];
     if (counter) await admin.rpc("bump_funnel", {
       p_event: counter
     }).then(() => void 0, () => void 0);

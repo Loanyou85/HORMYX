@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 import { emptyAnswers } from "./plan.ts";
-import { canClaimCheckout, grantsAccess, subscriptionToRow } from "./stripe-sync.ts";
+import { canClaimCheckout, grantsAccess, isForProduct, subscriptionToRow } from "./stripe-sync.ts";
 import { validateAdjustments, validateAnswers, ValidationError } from "./validate.ts";
 
 const valid = {
@@ -120,5 +120,18 @@ describe("signature des webhooks Stripe", () => {
     const header = await stripe.webhooks.generateTestHeaderStringAsync({ payload, secret });
     const forged = payload.replace("sub_1", "sub_2");
     await expect(stripe.webhooks.constructEventAsync(forged, header, secret, undefined, provider)).rejects.toThrow();
+  });
+});
+
+describe("compte Stripe partagé", () => {
+  const sub = (product: string | { id: string } | null) => ({ items: { data: [{ price: { id: "price_x", product } }] } });
+  it("reconnaît un abonnement HORMYX, quel que soit son prix", () => {
+    expect(isForProduct(sub("prod_hormyx"), "prod_hormyx")).toBe(true);
+    expect(isForProduct(sub({ id: "prod_hormyx" }), "prod_hormyx")).toBe(true);
+  });
+  it("ignore l'abonnement d'un autre site", () => {
+    expect(isForProduct(sub("prod_autre"), "prod_hormyx")).toBe(false);
+    expect(isForProduct(sub(null), "prod_hormyx")).toBe(false);
+    expect(isForProduct({ items: { data: [] } }, "prod_hormyx")).toBe(false);
   });
 });
