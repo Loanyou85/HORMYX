@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getConsent, setConsent } from "../lib/consent";
 
-/** Bandeau cookies CNIL : « Tout refuser » a le même poids visuel que « Tout accepter ». */
+/**
+ * Bandeau cookies CNIL : « Tout refuser » a le même poids visuel que « Tout accepter ».
+ * Volontairement compact : il ne doit jamais cacher la première question de l'accueil.
+ */
 export function CookieBanner() {
   const [open, setOpen] = useState(() => getConsent() === null);
   const [details, setDetails] = useState(false);
@@ -26,20 +29,28 @@ export function CookieBanner() {
     setConsent(m, p);
     setOpen(false);
   };
-  const btn = "h-12 flex-1 rounded-full border-2 border-cta px-4 text-[15px] font-bold";
+  const btn = "h-11 flex-1 whitespace-nowrap rounded-full border-2 border-cta px-3 text-[15px] font-bold";
 
   return (
-    <div role="dialog" aria-label="Gestion des cookies" className="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5">
-      <div className="mx-auto max-w-xl rounded-[20px] border border-line bg-surface p-5 shadow-soft">
-        <p className="text-[15px] leading-relaxed">
-          Nous utilisons des cookies pour mesurer l'audience et, si vous l'acceptez, mesurer l'efficacité de nos
-          publicités. Vos réponses au bilan ne sont jamais transmises aux régies publicitaires.{" "}
+    <div role="dialog" aria-label="Gestion des cookies" className="fixed inset-x-0 bottom-0 z-50 p-2 sm:left-auto sm:w-[340px] sm:p-4">
+      <div className="mx-auto max-w-xl rounded-[20px] border border-line bg-surface px-4 py-3 shadow-soft">
+        <p className="text-[14px] leading-snug">
+          Cookies de mesure et de publicité, seulement si vous l'acceptez.{" "}
           <Link to="/cookies" className="font-semibold text-cta underline">
             En savoir plus
           </Link>
+          {!details && (
+            <>
+              {" · "}
+              <button className="font-semibold text-cta underline" onClick={() => setDetails(true)}>
+                Personnaliser
+              </button>
+            </>
+          )}
         </p>
         {details && (
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-2">
+            <p className="text-[14px] leading-snug text-muted">Vos réponses au bilan ne sont jamais transmises aux régies publicitaires.</p>
             {[
               { label: "Mesure d'audience (PostHog, hébergé en UE)", v: mesure, set: setMesure },
               { label: "Publicité (Meta, TikTok)", v: pub, set: setPub },
@@ -51,7 +62,7 @@ export function CookieBanner() {
             ))}
           </div>
         )}
-        <div className="mt-4 flex gap-3">
+        <div className="mt-2.5 flex gap-2.5">
           <button className={`${btn} text-cta`} onClick={() => choose(false, false)}>
             Tout refuser
           </button>
@@ -59,17 +70,13 @@ export function CookieBanner() {
             Tout accepter
           </button>
         </div>
-        <div className="mt-3 text-center">
-          {details ? (
-            <button className="min-h-12 text-[15px] font-semibold text-ink underline" onClick={() => choose(mesure, pub)}>
+        {details && (
+          <div className="mt-1 text-center">
+            <button className="min-h-11 text-[15px] font-semibold text-ink underline" onClick={() => choose(mesure, pub)}>
               Enregistrer mes choix
             </button>
-          ) : (
-            <button className="min-h-12 text-[15px] font-semibold text-ink underline" onClick={() => setDetails(true)}>
-              Personnaliser
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

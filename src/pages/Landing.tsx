@@ -108,29 +108,29 @@ function QuizStart({ source, className = "mt-5" }: { source: string; className?:
     navigate(CTA);
   };
   return (
-    <div className={`animate-fade-up relative mx-auto max-w-xl rounded-[28px] ${className} bg-surface p-4 text-left shadow-[0_24px_60px_-28px_rgb(216_27_127/.45)] ring-1 ring-line sm:p-7`}>
+    <div className={`animate-fade-up relative mx-auto max-w-xl rounded-[28px] ${className} bg-surface p-3.5 text-left shadow-[0_24px_60px_-28px_rgb(216_27_127/.45)] ring-1 ring-line sm:p-7`}>
       <p className="flex items-center justify-between gap-3 text-[13px] font-bold uppercase tracking-[0.1em] text-cta">
         <span>Votre bilan personnalisé</span>
         <span className="inline-flex items-center gap-1.5 normal-case tracking-normal text-muted">
           <Clock size={15} /> 2 min
         </span>
       </p>
-      <h2 className="mt-1.5 text-[22px] font-extrabold leading-tight sm:text-[28px]">Pour commencer, quel âge avez-vous ?</h2>
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <h2 className="mt-1 text-[22px] font-extrabold leading-tight sm:mt-1.5 sm:text-[28px]">Quel âge avez-vous ?</h2>
+      <div className="mt-3 grid grid-cols-6 gap-2 sm:mt-4 sm:gap-2.5">
         {AGE_RANGES.map((r, i) => (
           <button
             key={r.label}
             type="button"
             onClick={() => start(r.age)}
-            className={`group flex min-h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] border-2 border-line bg-cream px-3 text-[17px] font-bold transition-[transform,border-color,background-color] hover:border-cta hover:bg-blush active:scale-[.98] ${i === AGE_RANGES.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}
+            className={`group flex min-h-14 items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] border-2 border-line bg-cream px-1 text-[16px] sm:text-[17px] font-bold transition-[transform,border-color,background-color] hover:border-cta hover:bg-blush active:scale-[.98] ${i < 3 ? "col-span-2" : "col-span-3"}`}
           >
             {r.label}
-            <ArrowRight size={17} className="shrink-0 text-cta transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            <ArrowRight size={17} className="hidden shrink-0 text-cta transition-transform group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
           </button>
         ))}
       </div>
-      <p className="mt-3 text-center text-[14px] leading-snug text-muted">
-        11 questions simples, puis votre plan : protéines, séances et priorités.
+      <p className="mt-2.5 text-center text-[14px] leading-snug text-muted">
+        11 questions, sans inscription. Votre plan complet ensuite : {PRICE.amount} €/mois, sans engagement.
       </p>
     </div>
   );
@@ -162,7 +162,7 @@ function RotatingPain() {
       {PAINS.map((p, k) => (
         <span
           key={p}
-          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[66px] lg:text-[80px] transition-[opacity,transform] duration-500 ${k === i ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
+          className={`text-brand col-start-1 row-start-1 whitespace-nowrap text-[32px] sm:text-[52px] lg:text-[60px] transition-[opacity,transform] ${k === i ? "translate-y-0 opacity-100 delay-200 duration-300" : "translate-y-2 opacity-0 duration-150"}`}
         >
           {p}
         </span>
@@ -202,22 +202,22 @@ function Hero() {
         <div className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/.07)_1px,transparent_1px)] [background-size:22px_22px]" />
       </div>
 
-      <Container className="relative pt-6 text-center sm:pt-16">
-        <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-[13px] font-bold text-white ring-1 ring-white/20 backdrop-blur sm:text-[14px]">
+      <Container className="relative pt-4 text-center sm:pt-8">
+        <p className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-3.5 py-1.5 text-[min(13px,3.3vw)] font-bold text-white ring-1 ring-white/20 backdrop-blur sm:text-[14px]">
           <span className="bg-brand size-2 rounded-full" aria-hidden="true" />
           Périménopause et ménopause, de 40 à 65 ans
         </p>
-        <h1 className="animate-fade-up mx-auto mt-4 max-w-4xl text-[36px] font-extrabold leading-[1.05] tracking-[-0.035em] sm:mt-6 sm:text-[66px] lg:text-[80px]">
+        <h1 className="animate-fade-up mx-auto mt-3 max-w-4xl text-[min(27px,6.9vw)] font-extrabold leading-[1.05] tracking-[-0.035em] sm:mt-4 sm:text-[52px] lg:text-[60px]">
           <span className="sr-only">Du ventre en plus, nuits agitées, bouffées de chaleur, fatigue ? </span>
           <RotatingPain />
           <span className="mt-1 block">Ce n'est pas votre volonté.</span>
         </h1>
-        <p className="mx-auto mt-3 max-w-2xl text-[17px] leading-snug text-white/80 sm:mt-5 sm:text-[21px] sm:leading-relaxed">
-          Votre corps a changé avec les hormones. Votre plan doit changer aussi :{" "}
-          <strong className="font-bold text-white">quoi manger, quels mouvements</strong>, 15 minutes par jour.
+        <p className="mx-auto mt-2 max-w-2xl text-[16px] max-sm:[@media(max-height:600px)]:hidden leading-snug text-white/80 sm:mt-4 sm:text-[19px] sm:leading-relaxed">
+          HORMYX vous dit{" "}
+          <strong className="font-bold text-white">quoi manger et quels mouvements faire</strong>, 15 minutes par jour.
         </p>
 
-        <QuizStart source="hero" className="mt-6 text-ink" />
+        <QuizStart source="hero" className="mt-4 text-ink sm:mt-6" />
 
         <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[15px] font-semibold text-white/85 sm:text-[17px]">
           {facts.map((f) => (
